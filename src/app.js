@@ -1,14 +1,18 @@
 'use strict';
-// HTTP surface, Phase 1 only. No subscription, portal, admin-UI, or data-plane
-// routes exist yet: unknown paths return 404, and /ws + /xhttp return 404
-// until Phase 2. No route serves credentials or fake data.
+// HTTP surface, Phase 1 + Phase 2 data-plane ingress. No subscription,
+// portal, or admin-UI routes exist yet: unknown paths return 404. Node
+// never parses VLESS, never terminates VLESS, and never inspects proxied
+// payloads: /ws upgrades and /xhttp requests are byte-stream-proxied to
+// the loopback Xray inbounds, with piping/backpressure only.
 const http = require('node:http');
+const net = require('node:net');
 const { URLSearchParams } = require('node:url');
 const {
   hashPassword, verifyPassword, randomToken, hashToken, secretsEqual,
 } = require('./auth');
 const { issuePreAuthToken, verifyPreAuthToken, issueSessionCsrfToken, verifySessionCsrfToken } = require('./csrf');
 const { keyHashFor, checkRateLimit, recordFailure, recordSuccess } = require('./rate-limit');
+const { getXrayStatus: resolveXrayStatus } = require('./xray-status');
 const { log } = require('./logger');
 
 const BODY_LIMIT_BYTES = 64 * 1024;
@@ -89,8 +93,143 @@ function parseFields(req, rawBody) {
   const e = new Error('unsupported content type'); e.code = 'BAD_BODY'; throw e;
 }
 
-function createApp({ config, db, migrationsApplied }) {
+function createApp({ config, db, migrationsApplied, dataPlane }) {
   let shuttingDown = false;
+
+  // Data-plane status, read fresh on every proxied request so a stopped
+  // Xray is refused immediately instead of hanging a socket.
+  function dataPlaneStatus() {
+    if (!dataPlane || typeof dataPlane.getStatus !== 'function') return null;
+    try { return dataPlane.getStatus(); } catch { return null; }
+  }
+
+  // --- WebSocket ingress: raw upgrade proxy to the loopback Xray WS
+  // inbound. Node forwards the client's upgrade bytes verbatim (minus
+  // hop-by-hop headers) and then pipes both sockets; it never parses
+  // WebSocket frames or VLESS. No idle timeout is applied to upgrade
+  // sockets: long-lived WS connections must not be killed by the 30s
+  // control-plane request timeout.
+  const UPGRADE_HOP_BY_HOP = new Set([
+    'keep-alive', 'proxy-connection', 'te', 'trailer', 'transfer-encoding', 'proxy-authorization',
+  ]);
+
+  function refuseUpgrade(socket, statusCode, text) {
+    try {
+      socket.write(`HTTP/1.1 ${statusCode} ${statusCode === 404 ? 'Not Found' : 'Service Unavailable'}\r\nContent-Type: text/plain\r\nContent-Length: ${Buffer.byteLength(text)}\r\nConnection: close\r\n\r\n${text}`);
+    } catch { /* ignore */ }
+    socket.destroy();
+  }
+
+  function handleUpgrade(req, socket, head) {
+    let pathname;
+    try { pathname = new URL(req.url || '/', 'http://localhost').pathname; }
+    catch { refuseUpgrade(socket, 400, 'bad request'); return; }
+    if (pathname !== '/ws') { refuseUpgrade(socket, 404, 'not found'); return; }
+    if (req.method !== 'GET') { refuseUpgrade(socket, 400, 'bad request'); return; }
+    const status = dataPlaneStatus();
+    if (!status) { refuseUpgrade(socket, 404, 'not found'); return; }
+    if (!Array.isArray(status.transports) || !status.transports.includes('ws')) {
+      refuseUpgrade(socket, 404, 'not found');
+      return;
+    }
+    if (!status.available) { refuseUpgrade(socket, 503, 'data plane unavailable'); return; }
+    const lines = [`${req.method} ${req.url} HTTP/1.1`];
+    const raw = req.rawHeaders || [];
+    for (let i = 0; i + 1 < raw.length; i += 2) {
+      const name = String(raw[i]);
+      const value = String(raw[i + 1]);
+      if (UPGRADE_HOP_BY_HOP.has(name.toLowerCase())) continue;
+      if (/[\r\n]/.test(name) || /[\r\n]/.test(value)) { refuseUpgrade(socket, 400, 'bad request'); return; }
+      lines.push(`${name}: ${value}`);
+    }
+    const requestBytes = `${lines.join('\r\n')}\r\n\r\n`;
+    const upstream = net.connect(status.wsPort, '127.0.0.1');
+    upstream.setTimeout(0);
+    socket.setTimeout(0);
+    const destroyBoth = () => {
+      try { upstream.destroy(); } catch { /* ignore */ }
+      try { socket.destroy(); } catch { /* ignore */ }
+    };
+    upstream.once('error', () => {
+      // Upstream loopback connect failed after the status check raced us:
+      // refuse explicitly instead of hanging the client socket.
+      if (!socket.destroyed) refuseUpgrade(socket, 503, 'data plane unavailable');
+    });
+    upstream.once('connect', () => {
+      upstream.write(requestBytes);
+      if (head && head.length) upstream.write(head);
+      socket.pipe(upstream);
+      upstream.pipe(socket);
+    });
+    socket.once('error', destroyBoth);
+    upstream.once('error', destroyBoth);
+    socket.once('close', destroyBoth);
+    upstream.once('close', destroyBoth);
+  }
+
+  // --- XHTTP ingress: streaming HTTP proxy to the loopback Xray XHTTP
+  // inbound. Method, path, query, headers, and both bodies are forwarded
+  // with piping only — bodies are never buffered whole, never inspected,
+  // and never logged. The only cap is a 30s wait for upstream response
+  // headers; a slow body is not cut off by an application idle timeout.
+  // Client abort destroys the upstream request; an upstream error before
+  // headers becomes 502, never a faked success body.
+  const HTTP_HOP_BY_HOP = new Set([
+    'connection', 'keep-alive', 'proxy-connection', 'te', 'trailer',
+    'transfer-encoding', 'proxy-authorization', 'upgrade',
+  ]);
+  const XHTTP_HEADER_TIMEOUT_MS = 30000;
+
+  function handleXhttp(req, res) {
+    const status = dataPlaneStatus();
+    if (!status) { sendText(res, 404, 'not found'); return; }
+    if (!Array.isArray(status.transports) || !status.transports.includes('xhttp')) {
+      sendText(res, 404, 'not found');
+      return;
+    }
+    if (!status.available) { sendText(res, 502, 'bad gateway'); return; }
+    const headers = {};
+    for (const [name, value] of Object.entries(req.headers)) {
+      if (HTTP_HOP_BY_HOP.has(name.toLowerCase())) continue;
+      headers[name] = value;
+    }
+    const proxyReq = http.request({
+      host: '127.0.0.1',
+      port: status.xhttpPort,
+      method: req.method,
+      path: req.url,
+      headers,
+      agent: false,
+    });
+    let headerTimer = setTimeout(() => {
+      proxyReq.destroy(new Error('upstream header timeout'));
+    }, XHTTP_HEADER_TIMEOUT_MS);
+    if (headerTimer.unref) headerTimer.unref();
+    proxyReq.once('response', (proxyRes) => {
+      clearTimeout(headerTimer);
+      const resHeaders = {};
+      for (const [name, value] of Object.entries(proxyRes.headers)) {
+        if (HTTP_HOP_BY_HOP.has(name.toLowerCase())) continue;
+        resHeaders[name] = value;
+      }
+      setSecureHeaders(res);
+      res.writeHead(proxyRes.statusCode, resHeaders);
+      proxyRes.pipe(res);
+      proxyRes.once('error', () => { try { res.destroy(); } catch { /* ignore */ } });
+      res.once('close', () => { if (!proxyRes.complete) { try { proxyRes.destroy(); } catch { /* ignore */ } } });
+    });
+    proxyReq.once('error', () => {
+      clearTimeout(headerTimer);
+      if (!res.headersSent) {
+        try { sendText(res, 502, 'bad gateway'); } catch { /* socket gone */ }
+      } else {
+        try { res.destroy(); } catch { /* ignore */ }
+      }
+    });
+    req.once('close', () => { if (!req.complete) { try { proxyReq.destroy(); } catch { /* ignore */ } } });
+    req.once('error', () => { try { proxyReq.destroy(); } catch { /* ignore */ } });
+    req.pipe(proxyReq);
+  }
 
   function setSecureHeaders(res) {
     res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -364,6 +503,12 @@ function createApp({ config, db, migrationsApplied }) {
       let pathname;
       try { pathname = new URL(req.url || '/', 'http://localhost').pathname; }
       catch { sendText(res, 400, 'bad request'); return; }
+      // XHTTP is proxied, never buffered: it bypasses the route table and
+      // the control-plane body reader entirely.
+      if (pathname === '/xhttp' || pathname.startsWith('/xhttp/')) {
+        handleXhttp(req, res);
+        return;
+      }
       const route = routes[pathname];
       if (!route) { sendText(res, 404, 'not found'); return; }
       const handler = route[req.method];
@@ -384,18 +529,23 @@ function createApp({ config, db, migrationsApplied }) {
 
   server.headersTimeout = 10000;
   server.requestTimeout = 30000;
-  // Upgrade (WebSocket) requests: no data plane in Phase 1 — refuse, never
-  // upgrade. A plain 404 response keeps the refusal explicit and safe.
-  server.on('upgrade', (req, socket) => {
-    try {
-      socket.write('HTTP/1.1 404 Not Found\r\nContent-Type: text/plain\r\nContent-Length: 9\r\nConnection: close\r\n\r\nnot found');
-    } catch { /* ignore */ }
-    socket.destroy();
-  });
+  // Upgrade (WebSocket) requests go through the data-plane proxy when a
+  // data plane is attached; without one they are refused, never upgraded.
+  server.on('upgrade', handleUpgrade);
 
   function close() {
     shuttingDown = true;
-    return new Promise((resolve) => {
+    const stopPlane = (async () => {
+      if (dataPlane && typeof dataPlane.stop === 'function') {
+        try {
+          await Promise.race([
+            dataPlane.stop(),
+            new Promise((resolve) => setTimeout(resolve, 8000)),
+          ]);
+        } catch { /* shutdown must not hang on the data plane */ }
+      }
+    })();
+    return stopPlane.then(() => new Promise((resolve) => {
       server.close(() => { db.close(); resolve(); });
       // Bounded wait: destroy lingering sockets after 5s so shutdown cannot hang.
       setTimeout(() => {
@@ -403,10 +553,13 @@ function createApp({ config, db, migrationsApplied }) {
         db.close();
         resolve();
       }, 5000).unref();
-    });
+    }));
   }
 
-  return { server, close, config };
+  return {
+    server, close, config,
+    getXrayStatus: () => resolveXrayStatus(dataPlane ? dataPlane.getStatus : undefined),
+  };
 }
 
 module.exports = {
