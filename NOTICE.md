@@ -34,3 +34,6 @@ Before adding or shipping a dependency, binary, font, icon set, template, or oth
 4. Do not bundle assets with unclear redistribution rights.
 
 Do not copy source code, CSS, images, fonts, or branded assets from WhitePanel-UI. It is a visual reference only; see docs/REFERENCES.md.
+
+
+The inherited CFnew prototype files that were part of the original fork are archived under `legacy/` and are not loaded by the EdgeHarbor application entry point. They remain subject to the inherited source-license terms above.
