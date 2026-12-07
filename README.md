@@ -6,6 +6,8 @@ CFNew Node is being redesigned as a self-hosted, single-node VLESS gateway and s
 
 The current repository is a small legacy VLESS-over-WebSocket prototype. Its custom Node.js VLESS data plane is not the target architecture. No implementation phase should begin until the Phase 0 technical gates pass.
 
+فارسی: [README-fa.md](README-fa.md)
+
 ## Product boundaries
 
 - One deployment, one host, one administrator, multiple subscribers.
@@ -20,8 +22,11 @@ The current repository is a small legacy VLESS-over-WebSocket prototype. Its cus
 | Document | Authority |
 |---|---|
 | [Agent rules](AGENTS.md) | Mandatory Ponytail workflow and repository constraints |
+| [Decision register](docs/DECISIONS.md) | Locked product choices and pre-code technical gates |
 | [Product specification](docs/PROJECT-SPEC.md) | Product scope, options, settings, and non-goals |
 | [Architecture](docs/ARCHITECTURE.md) | Runtime design, data flow, storage, Xray, and deployment |
+| [Interface specification](docs/INTERFACE-SPEC.md) | Pages, forms, buttons, and their exact behavior |
+| [Data model](docs/DATA-MODEL.md) | Logical records, relationships, and transaction boundaries |
 | [Security policy](docs/SECURITY.md) | Threat model and security requirements |
 | [Roadmap](docs/ROADMAP.md) | Phases, gates, and completion conditions |
 | [Acceptance criteria](docs/ACCEPTANCE.md) | Tests required before a feature or release |

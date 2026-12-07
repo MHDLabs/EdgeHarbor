@@ -17,8 +17,11 @@
 ## اسناد الزامی
 
 - [قوانین ایجنت](AGENTS.md)
+- [دفتر تصمیم‌ها و موارد باز](docs/DECISIONS.md)
 - [مشخصات محصول](docs/PROJECT-SPEC.md)
 - [معماری](docs/ARCHITECTURE.md)
+- [مشخصات رابط کاربری](docs/INTERFACE-SPEC.md)
+- [مدل داده](docs/DATA-MODEL.md)
 - [سیاست امنیت](docs/SECURITY.md)
 - [نقشهٔ توسعه](docs/ROADMAP.md)
 - [معیارهای پذیرش](docs/ACCEPTANCE.md)

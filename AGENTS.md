@@ -33,8 +33,11 @@ Never cut trust-boundary validation, data-loss protection, security, accessibili
 
 ## Product contract
 Read these files before implementation:
+- docs/DECISIONS.md
 - docs/PROJECT-SPEC.md
 - docs/ARCHITECTURE.md
+- docs/INTERFACE-SPEC.md
+- docs/DATA-MODEL.md
 - docs/SECURITY.md
 - docs/ROADMAP.md
 - docs/ACCEPTANCE.md
