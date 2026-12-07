@@ -20,6 +20,9 @@ Treat all public requests, paths, bodies, headers, cookies, upgrade requests, be
 - State-changing requests require CSRF protection.
 - Rate-limit sign-in and setup attempts.
 - No unauthenticated password reset route.
+- Authenticated password change requires the current password and revokes all sessions after a successful update.
+- Emergency password recovery is local-only through `npm run admin:reset-password`; the command prompts without echoing the password and revokes all sessions.
+- Passwords are at least 12 characters; accept passphrases without arbitrary composition rules.
 
 ## Subscriber secrets
 - UUIDs generated using cryptographic randomness and encrypted at rest using AES-256-GCM.
@@ -31,7 +34,9 @@ Treat all public requests, paths, bodies, headers, cookies, upgrade requests, be
 - Never expose the Xray user list or UUIDs in public APIs.
 
 ## Encryption key
-APP_ENCRYPTION_KEY is a 32-byte base64 key supplied outside the repository and SQLite. Never commit, print, expose, or include it in diagnostics. If encrypted records exist and the key is missing/invalid, fail closed; never silently create a replacement. Key rotation requires a documented transactional decrypt/re-encrypt migration. Backups remain sensitive.
+APP_ENCRYPTION_KEY is a 32-byte base64 key supplied outside the repository and SQLite. Never commit, print, expose, or include it in diagnostics. If encrypted records exist and the key is missing/invalid, fail closed; never silently create a replacement. Key rotation requires a documented transactional decrypt/re-encrypt migration. Backups remain sensitive. V1 backup files are encrypted with AES-256-GCM using a purpose-specific key derived from APP_ENCRYPTION_KEY via HKDF-SHA-256. The root key is never embedded in a backup; a missing or mismatched key fails restore before the active database is changed.
+
+Login and setup failures are rate-limited persistently in SQLite. Rate-limit identities are HMACed with a purpose-derived key; raw peer addresses are not stored. Do not trust X-Forwarded-For or other forwarded client-IP headers without an explicitly configured trusted ingress boundary.
 
 ## Xray and process isolation
 - Xray listeners and gRPC API bind to loopback only.
