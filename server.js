@@ -7,6 +7,8 @@ const { createDatabase } = require('./src/db');
 const { applyMigrations } = require('./src/migrate');
 const { createApp } = require('./src/app');
 const { createXrayManager } = require('./src/xray-manager');
+const { createRebuilder } = require('./src/rebuild');
+const { createUsagePoller } = require('./src/usage-poller');
 const { log } = require('./src/logger');
 
 async function main() {
@@ -35,11 +37,12 @@ async function main() {
     process.exit(1);
   }
 
-  // Phase 2: the Xray manager exists so status is evidence-based, but it
-  // does NOT auto-start: no subscriber records exist yet (Phase 3), so
-  // there is no validated client set to serve. Starting Xray happens only
-  // through an explicit applyConfig call. A manager that cannot be created
-  // must never prevent the control plane from starting.
+  // Phase 2/3: the Xray manager exists so status is evidence-based. It
+  // does not auto-start on its own: the rebuilder (D-41) applies the
+  // validated ACTIVE subscriber set on startup and on lifecycle
+  // changes, and stays stopped when there is no active subscriber. A
+  // manager that cannot be created must never prevent the control
+  // plane from starting.
   let xrayManager = null;
   try {
     xrayManager = createXrayManager({ db, config });
@@ -50,7 +53,34 @@ async function main() {
     ? { getStatus: () => xrayManager.getStatus(), stop: () => xrayManager.stop() }
     : undefined;
 
-  const { server, close } = createApp({ config, db, migrationsApplied, dataPlane });
+  const rebuilder = createRebuilder({ db, config, dataPlane: xrayManager || null });
+  const poller = createUsagePoller({
+    db,
+    queryStatsFn: async () => (xrayManager
+      ? xrayManager.queryStats()
+      : { ok: false, error: 'binary-unavailable', rawAt: Date.now() }),
+    getStatusFn: () => (xrayManager ? xrayManager.getStatus() : { available: false, state: 'unavailable' }),
+    onStateFlip: () => rebuilder.rebuild('poll-state-flip'),
+    intervalMs: config.statsPollIntervalMs,
+  });
+
+  const { server, close } = createApp({
+    config,
+    db,
+    migrationsApplied,
+    dataPlane,
+    onSubscriberChange: () => rebuilder.rebuild('lifecycle-change'),
+    ops: {
+      getLastRebuild: () => rebuilder.getLastRebuild(),
+      getLastPoll: () => poller.getLastPoll(),
+      restartDataPlane: async () => {
+        if (xrayManager) {
+          try { await xrayManager.stop(); } catch { /* rebuild decides the outcome */ }
+        }
+        return rebuilder.rebuild('admin-restart');
+      },
+    },
+  });
   let closing = false;
   async function shutdown(signal) {
     if (closing) return;
@@ -58,6 +88,7 @@ async function main() {
     log('info', 'shutting down', { signal });
     const deadline = setTimeout(() => { process.exit(1); }, 10000);
     deadline.unref();
+    try { await poller.stop(); } catch (err) { log('error', 'poller stop error', { error: err.message }); }
     try { await close(); } catch (err) { log('error', 'shutdown error', { error: err.message }); }
     log('info', 'shutdown complete');
     process.exit(0);
@@ -67,6 +98,11 @@ async function main() {
 
   server.listen(config.port, config.host, () => {
     log('info', 'listening', { port: config.port, portSource: config.portSource, host: config.host });
+    // Startup rebuild (D-41) and stats polling start after the listener
+    // is up so a data-plane failure never blocks serving. Both report
+    // honestly through the admin status pages.
+    rebuilder.rebuild('startup').catch((err) => log('error', 'startup rebuild failed', { error: err.message }));
+    poller.start();
   });
 }
 

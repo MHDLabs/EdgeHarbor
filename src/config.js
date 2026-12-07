@@ -88,6 +88,14 @@ function parseAbsolutePath(raw, name, errors) {
   return v;
 }
 
+function parsePollInterval(raw, errors) {
+  if (raw === undefined || raw === '') return 10000;
+  if (!/^\d+$/.test(raw.trim())) { errors.push('STATS_POLL_INTERVAL_MS'); return 10000; }
+  const n = Number(raw.trim());
+  if (!Number.isInteger(n) || n < 1000 || n > 300000) { errors.push('STATS_POLL_INTERVAL_MS'); return 10000; }
+  return n;
+}
+
 function parseTransports(raw, errors) {
   if (raw === undefined || raw === '') return ['ws', 'xhttp'];
   const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
@@ -138,6 +146,7 @@ function loadConfig(env) {
   const xrayBinDir = parseAbsolutePath(env.XRAY_BIN_DIR, 'XRAY_BIN_DIR', errors)
     || path.join(os.tmpdir(), 'edgeharbor-xray');
   const xrayTransports = parseTransports(env.XRAY_TRANSPORTS, errors);
+  const statsPollIntervalMs = parsePollInterval(env.STATS_POLL_INTERVAL_MS, errors);
 
   if (errors.length) {
     const unique = [...new Set(errors)];
@@ -161,6 +170,7 @@ function loadConfig(env) {
     xrayBinPath,
     xrayBinDir,
     xrayTransports,
+    statsPollIntervalMs,
   };
 }
 

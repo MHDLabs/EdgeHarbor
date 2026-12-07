@@ -35,6 +35,18 @@ function issueSessionCsrfToken() {
   return { token, tokenHash: hashToken(token) };
 }
 
+// Derived per-session CSRF token (Phase 5): HMAC over the stored session
+// token hash, keyed from APP_ENCRYPTION_KEY. Any authenticated GET can
+// recompute the token for its forms without a database write or storing
+// the plaintext token anywhere; verification still compares the SHA-256
+// hash against admin_sessions.csrf_token_hash, exactly like the random
+// tokens issued at login in Phase 1. The token is deterministic per
+// session and dies with the session.
+function derivedSessionCsrfToken(encryptionKey, sessionTokenHash) {
+  const key = deriveKey(encryptionKey, 'csrf-session');
+  return crypto.createHmac('sha256', key).update(sessionTokenHash).digest('base64url');
+}
+
 function verifySessionCsrfToken(presented, storedHash) {
   if (typeof presented !== 'string' || typeof storedHash !== 'string') return false;
   const a = Buffer.from(hashToken(presented), 'hex');
@@ -45,6 +57,6 @@ function verifySessionCsrfToken(presented, storedHash) {
 
 module.exports = {
   issuePreAuthToken, verifyPreAuthToken,
-  issueSessionCsrfToken, verifySessionCsrfToken,
+  issueSessionCsrfToken, derivedSessionCsrfToken, verifySessionCsrfToken,
   PRE_AUTH_TTL_MS,
 };

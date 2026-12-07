@@ -1,6 +1,7 @@
 {
   "dependencies": {
-    "@libsql/client": "0.18.0"
+    "@libsql/client": "0.18.0",
+    "qrcode": "1.5.4"
   },
   "description": "A self-hosted VLESS gateway control plane backed by official Xray-core.",
   "engines": {
