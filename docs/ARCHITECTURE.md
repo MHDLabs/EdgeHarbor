@@ -90,7 +90,7 @@ A crash between Xray counter updates and database polling can lose an uncollecte
 - Restrictive file permissions.
 - One application writer; multiple replicas unsupported.
 - DATA_DIR must be durable. Ephemeral storage is not production-ready.
-- Use a maintained SQLite driver supported by the minimum Node LTS; do not require a release-candidate built-in SQLite API.
+- Use the pinned better-sqlite3 13.2.0 driver; do not require a release-candidate built-in SQLite API.
 
 Start with only needed records: admin credentials, session token hashes, subscribers and encrypted UUIDs, endpoints, cumulative usage/last counters, audit events, migration version, and later Cloudflare account/deployment metadata. Avoid generic settings stores, event sourcing, ORM, or plugin schemas without need.
 
@@ -133,7 +133,7 @@ Later Worker is one fixed reviewed edge forwarder to one configured origin. Forw
 
 Startup opens DB, applies migrations, validates encryption key, starts/checks Xray, then marks readiness. SIGTERM/SIGINT stops new work, closes HTTP and proxy streams where possible, stops Xray cleanly, and closes SQLite. Xray restart backoff is bounded. Failed restart preserves DB and last known-good config.
 
-Baseline: Linux, Node.js 22+ supported LTS, executable pinned Xray, durable DATA_DIR, public HTTPS ingress with WebSocket upgrades and streaming HTTP, required outbound network, sufficient resources.
+Baseline: Linux, Node.js 26.x primary LTS and Node.js 24.x minimum compatibility, executable pinned Xray, durable DATA_DIR, public HTTPS ingress with WebSocket upgrades and streaming HTTP, required outbound network, sufficient resources. The initial sizing assumption is 50 subscribers and 10 concurrent sessions; it is not a hard cap or capacity guarantee.
 
 Enzonic Node.js Hosting and Enzonic Deploy are separate products. Do not assume persistence/process/idle semantics are interchangeable. Enzonic Deploy free server mode documents idle sleep. Do not bypass it using synthetic traffic. A host is supported only after current terms, executable permissions, durability, and streaming behavior are verified.
 
