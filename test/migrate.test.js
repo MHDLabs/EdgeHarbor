@@ -56,6 +56,31 @@ test('a failing migration leaves schema and version table unchanged (atomicity)'
   }
 });
 
+test('foreign keys are enforced: orphan usage rows and parent deletes fail', async () => {
+  const { dir, db } = tempDb();
+  try {
+    await applyMigrations(db);
+    const pragma = await db.execute('PRAGMA foreign_keys');
+    assert.equal(Number(pragma.rows[0].foreign_keys), 1);
+    await assert.rejects(
+      () => db.execute('INSERT INTO subscriber_usage (subscriber_id, upload_total_bytes) VALUES (99999, 0)'),
+      /FOREIGN KEY/,
+    );
+    await db.execute(
+      "INSERT INTO subscribers (id, name, notes, uuid_encrypted, stats_id, subscription_token_hash, quota_bytes, expires_at, enabled, archived_at, created_at, updated_at) VALUES (1, 'Ali', '', 'eh1:AAAA:BBBB:CCCC', 'u-1@edgeharbor.invalid', ?, NULL, NULL, 1, NULL, 1, 1)",
+      ['0'.repeat(64)],
+    );
+    await db.execute('INSERT INTO subscriber_usage (subscriber_id, upload_total_bytes) VALUES (1, 0)');
+    await assert.rejects(
+      () => db.execute('DELETE FROM subscribers WHERE id = 1'),
+      /FOREIGN KEY/,
+    );
+  } finally {
+    db.close();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('duplicate migration versions are rejected before applying', async () => {
   const migDir = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeharbor-migdup-'));
   try {
