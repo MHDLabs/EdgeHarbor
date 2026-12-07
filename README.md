@@ -1,12 +1,20 @@
 # EdgeHarbor
 
-**Status: specification-first planning. Not production-ready.**
+**Status: implementation in progress. Not production-ready.**
 
 EdgeHarbor is a self-hosted, single-node VLESS gateway and subscription manager. Node.js owns the control plane and web interface. Official Xray-core owns proxy traffic. The first supported transports are VLESS over XHTTP and VLESS over WebSocket, with TLS supplied by trusted deployment ingress.
 
-The current repository still contains a small inherited VLESS-over-WebSocket prototype. Its custom Node.js VLESS data plane is not the target architecture. Implementation can proceed from the approved specification; real deployment and client traffic validation are reserved for the final user-led acceptance stage.
+The inherited CFnew prototype is archived under `legacy/` and is not the active application. The new EdgeHarbor entry point is being implemented around the approved Node.js control plane and official Xray data plane. Real deployment and client traffic validation are reserved for the final user-led acceptance stage.
 
 فارسی: [README-fa.md](README-fa.md)
+
+## Runtime and initial sizing
+
+- Linux is the reference deployment environment.
+- Node.js 26.x is the primary runtime; Node.js 24.x is the minimum compatibility line.
+- SQLite uses better-sqlite3 13.2.0.
+- Initial planning envelope: 50 subscribers and 10 concurrent sessions. This is not a hard limit or a capacity claim.
+- The admin and subscriber interfaces are Persian (fa-IR) and RTL.
 
 ## Product boundaries
 
