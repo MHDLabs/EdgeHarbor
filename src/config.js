@@ -3,6 +3,8 @@
 // errors naming only the bad variable — never its value. Nothing in this
 // module reads request headers: PUBLIC_BASE_URL is the only canonical origin.
 const crypto = require('node:crypto');
+const os = require('node:os');
+const path = require('node:path');
 
 const DEFAULT_PORT = 3000;
 const MIN_TOKEN_LENGTH = 16;
@@ -70,6 +72,34 @@ function parseOptionalToken(raw, name, errors) {
   return v;
 }
 
+function parseBoolean(raw, name, defaultValue, errors) {
+  if (raw === undefined || raw === '') return defaultValue;
+  const v = raw.trim().toLowerCase();
+  if (v === 'true') return true;
+  if (v === 'false') return false;
+  errors.push(name);
+  return defaultValue;
+}
+
+function parseAbsolutePath(raw, name, errors) {
+  if (raw === undefined || raw === '') return undefined;
+  const v = raw.trim();
+  if (v.includes('\0') || !path.isAbsolute(v)) { errors.push(name); return undefined; }
+  return v;
+}
+
+function parseTransports(raw, errors) {
+  if (raw === undefined || raw === '') return ['ws', 'xhttp'];
+  const parts = raw.split(',').map((s) => s.trim()).filter(Boolean);
+  const out = [];
+  for (const p of parts) {
+    if (p !== 'ws' && p !== 'xhttp') { errors.push('XRAY_TRANSPORTS'); return ['ws', 'xhttp']; }
+    if (!out.includes(p)) out.push(p);
+  }
+  if (out.length === 0) { errors.push('XRAY_TRANSPORTS'); return ['ws', 'xhttp']; }
+  return out;
+}
+
 function loadConfig(env) {
   const errors = [];
   const nodeEnvRaw = env.NODE_ENV === undefined || env.NODE_ENV === '' ? 'production' : env.NODE_ENV;
@@ -97,6 +127,17 @@ function loadConfig(env) {
   const recoveryToken = parseOptionalToken(env.RECOVERY_TOKEN, 'RECOVERY_TOKEN', errors);
   const databaseAuthToken = (env.LIBSQL_AUTH_TOKEN === undefined || env.LIBSQL_AUTH_TOKEN === '')
     ? undefined : env.LIBSQL_AUTH_TOKEN;
+  // Phase 2 data-plane settings. XRAY_ENABLED=false disables binary
+  // acquisition entirely (control plane still starts, data plane reports
+  // unavailable). XRAY_BIN_PATH points at an owner-provisioned binary;
+  // XRAY_BIN_DIR is where a downloaded binary and temp configs live
+  // (default: a tmp dir — never assume the repo dir is writable). The
+  // transports list chooses which inbounds the generated config enables.
+  const xrayEnabled = parseBoolean(env.XRAY_ENABLED, 'XRAY_ENABLED', true, errors);
+  const xrayBinPath = parseAbsolutePath(env.XRAY_BIN_PATH, 'XRAY_BIN_PATH', errors);
+  const xrayBinDir = parseAbsolutePath(env.XRAY_BIN_DIR, 'XRAY_BIN_DIR', errors)
+    || path.join(os.tmpdir(), 'edgeharbor-xray');
+  const xrayTransports = parseTransports(env.XRAY_TRANSPORTS, errors);
 
   if (errors.length) {
     const unique = [...new Set(errors)];
@@ -116,6 +157,10 @@ function loadConfig(env) {
     encryptionKey,
     setupToken,
     recoveryToken,
+    xrayEnabled,
+    xrayBinPath,
+    xrayBinDir,
+    xrayTransports,
   };
 }
 
