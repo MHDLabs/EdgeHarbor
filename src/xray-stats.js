@@ -48,9 +48,10 @@ function parseStatsOutput(text) {
 // Query counters. Returns {ok:true, perUser:Map, rawAt} or
 // {ok:false, error:'...', rawAt}. `binPath` must be a verified Xray binary
 // (see xray-binary.js); a missing binary is an explicit failure.
-// shortcut: on-demand queries only, no background poller; Phase 3 owns
-// 10s sampling/accumulation (upgrade when subscriber usage accounting
-// exists — see docs/DECISIONS.md D-14/D-34).
+// shortcut: no caching or background polling in this module — every call
+// spawns one `xray api` subprocess, and the Phase 3 usage poller calls it
+// once per interval. Upgrade to caching only if poll volume ever makes
+// the subprocess cost measurable on the 512 MB target.
 function queryStats({ binPath, apiPort, timeoutMs = 3000 } = {}) {
   return new Promise((resolve) => {
     if (!binPath || typeof binPath !== 'string') {

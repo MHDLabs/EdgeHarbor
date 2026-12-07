@@ -36,11 +36,24 @@ async function checkRateLimit(db, scope, keyHash, nowMs = Date.now()) {
 async function recordFailure(db, scope, keyHash, nowMs = Date.now()) {
   const row = await getRow(db, scope, keyHash);
   if (!row) {
-    await db.execute(
-      'INSERT INTO auth_rate_limits (scope, key_hash, window_started_at, attempts, blocked_until, lockouts, updated_at) VALUES (?, ?, ?, 1, NULL, 0, ?)',
-      [scope, keyHash, nowMs, nowMs]);
-    return { blocked: false };
+    try {
+      await db.execute(
+        'INSERT INTO auth_rate_limits (scope, key_hash, window_started_at, attempts, blocked_until, lockouts, updated_at) VALUES (?, ?, ?, 1, NULL, 0, ?)',
+        [scope, keyHash, nowMs, nowMs]);
+      return { blocked: false };
+    } catch (err) {
+      // Concurrent first failures can both reach the INSERT: the loser
+      // re-reads the winner's row and applies the update branch below
+      // instead of surfacing a constraint error as a 500.
+      const raced = await getRow(db, scope, keyHash);
+      if (!raced) throw err;
+      return applyFailure(db, scope, keyHash, raced, nowMs);
+    }
   }
+  return applyFailure(db, scope, keyHash, row, nowMs);
+}
+
+async function applyFailure(db, scope, keyHash, row, nowMs) {
   if (row.blocked_until !== null && Number(row.blocked_until) > nowMs) {
     return { blocked: true, blockedUntil: Number(row.blocked_until) };
   }

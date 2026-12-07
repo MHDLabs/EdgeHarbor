@@ -18,7 +18,7 @@ const { getXrayStatus: resolveXrayStatus } = require('./xray-status');
 const { insertAudit, AUDIT_ACTIONS } = require('./audit');
 const {
   ValidationError, NotFoundError, stateFor, STATE_LABELS_FA, stateReasonFa,
-  createSubscriber, getSubscriberById, listSubscribers, updateSubscriber,
+  createSubscriber, getSubscriberById, listSubscribers, subscriberStateCounts, updateSubscriber,
   setSubscriberEnabled, rotateSubscriberUuid, rotateSubscriberToken,
   resetSubscriberUsage, setSubscriberArchived, getSubscriberByToken,
   decryptSubscriberUuid,
@@ -32,7 +32,13 @@ const { createBackupFile, parseBackup, restoreBackup } = require('./backup');
 const { log } = require('./logger');
 
 const BODY_LIMIT_BYTES = 64 * 1024;
-const RESTORE_LIMIT_BYTES = 1024 * 1024;
+// Restore uploads are admin-only, authenticated + CSRF-protected, and
+// carry an encrypted backup whose size grows with the audit history: an
+// export larger than this cap could never be restored. 8 MiB bounds the
+// upload while leaving room for thousands of records at the planned load.
+// shortcut: fixed 8 MiB restore cap, no streaming restore. Upgrade to a
+// streaming/chunked restore if backup sizes approach the cap in practice.
+const RESTORE_LIMIT_BYTES = 8 * 1024 * 1024;
 const SESSION_IDLE_MS = 30 * 60 * 1000;
 const SESSION_ABSOLUTE_MS = 12 * 60 * 60 * 1000;
 const MIN_PASSWORD_LENGTH = 12;
@@ -259,8 +265,9 @@ function createApp({
   ]);
 
   function refuseUpgrade(socket, statusCode, text) {
+    const reason = statusCode === 404 ? 'Not Found' : statusCode === 400 ? 'Bad Request' : 'Service Unavailable';
     try {
-      socket.write(`HTTP/1.1 ${statusCode} ${statusCode === 404 ? 'Not Found' : 'Service Unavailable'}\r\nContent-Type: text/plain\r\nContent-Length: ${Buffer.byteLength(text)}\r\nConnection: close\r\n\r\n${text}`);
+      socket.write(`HTTP/1.1 ${statusCode} ${reason}\r\nContent-Type: text/plain\r\nContent-Length: ${Buffer.byteLength(text)}\r\nConnection: close\r\n\r\n${text}`);
     } catch { /* ignore */ }
     socket.destroy();
   }
@@ -396,6 +403,7 @@ function createApp({
   const SHARED_CSS = 'body{font-family:system-ui,sans-serif;max-width:32rem;margin:2rem auto;padding:0 1rem;line-height:1.6}'
     + 'body.wide{max-width:56rem}'
     + 'label{display:block;margin:.75rem 0 .25rem}input,select,textarea{width:100%;padding:.5rem;box-sizing:border-box}'
+    + 'input[type="checkbox"]{width:auto;padding:0}'
     + 'button{margin-top:1rem;padding:.5rem 1rem;cursor:pointer}'
     + '.error{color:#b00020}.notice{background:#e8f5e9;border:1px solid #a5d6a7;padding:.75rem}.warn{background:#fff8e1;border:1px solid #ffe082;padding:.75rem}'
     + 'table{width:100%;border-collapse:collapse}th,td{border:1px solid #ccc;padding:.4rem .6rem;text-align:right;vertical-align:top}'
@@ -933,9 +941,9 @@ function createApp({
   }
 
   async function handleAdminDashboard(req, res, session) {
-    const { rows, total } = await listSubscribers(db, { limit: 500, offset: 0 });
-    const counts = { active: 0, disabled: 0, expired: 0, 'quota-exceeded': 0, archived: 0 };
-    for (const s of rows) counts[s.state] += 1;
+    const counts = await subscriberStateCounts(db);
+    const total = counts.total;
+    const enabledEndpoints = (await listEndpoints(db)).filter((e) => e.enabled).length;
     const totals = await db.execute('SELECT COALESCE(SUM(upload_total_bytes), 0) AS up, COALESCE(SUM(download_total_bytes), 0) AS down FROM subscriber_usage');
     const accounting = await db.execute('SELECT consecutive_failures, last_error, last_success_at, last_attempt_at FROM accounting_state WHERE id = 1');
     const acc = accounting.rows[0] || {};
@@ -947,7 +955,7 @@ function createApp({
     const recent = await db.execute('SELECT id, actor, action, target_type, target_id, outcome, summary, created_at FROM audit_events ORDER BY id DESC LIMIT 10');
     const pkg = require('../package.json');
     const body = '<div class="card"><h2>مشترک‌ها</h2>'
-      + `<p>کل: ${total} — فعال: ${counts.active} — غیرفعال: ${counts.disabled} — منقضی‌شده: ${counts.expired} — سهمیه تمام‌شده: ${counts['quota-exceeded']} — بایگانی‌شده: ${counts.archived}</p></div>`
+      + `<p>کل: ${total} — فعال: ${counts.active} — غیرفعال: ${counts.disabled} — منقضی‌شده: ${counts.expired} — سهمیه تمام‌شده: ${counts.quotaExceeded} — بایگانی‌شده: ${counts.archived} — نقاط پایانی فعال: ${enabledEndpoints}</p></div>`
       + '<div class="card"><h2>مصرف انباشته</h2>'
       + `<p>آپلود: ${escapeHtml(formatBytes(Number(totals.rows[0].up)))} — دانلود: ${escapeHtml(formatBytes(Number(totals.rows[0].down)))}</p>`
       + '<p>آمار تقریبی است، با نمونه‌برداری ۱۰ ثانیه‌ای.</p></div>'
@@ -1017,9 +1025,9 @@ function createApp({
       ? '<p class="warn" role="alert">تغییر در پایگاه‌داده ذخیره شد، اما همگام‌سازی Xray ناموفق بود؛ جزئیات در صفحهٔ وضعیت.</p>' : '';
     const body = syncWarn + `<p class="warn" role="alert">${escapeHtml(intro)} توکن و لینک‌ها فقط همین یک‌بار نمایش داده می‌شوند؛ آن‌ها را در جای امن نگه دارید. پس از این صفحه، توکن قابل بازیابی نیست و برای صدور دوباره باید توکن را بچرخانید.</p>`
       + `<p>مشترک: ${escapeHtml(subscriberName)}</p>`
-      + `<p>توکن اشتراک: <code>${escapeHtml(token)}</code></p>`
-      + `<p>لینک اشتراک (Base64): <code>${escapeHtml(urls.base64)}</code></p>`
-      + `<p>پورتال مشترک: <code>${escapeHtml(urls.portal)}</code></p>`
+      + `<p>توکن اشتراک: <code>${escapeHtml(token)}</code> <button type="button" data-copy="${escapeHtml(token)}">کپی</button></p>`
+      + `<p>لینک اشتراک (Base64): <code>${escapeHtml(urls.base64)}</code> <button type="button" data-copy="${escapeHtml(urls.base64)}">کپی</button></p>`
+      + `<p>پورتال مشترک: <code>${escapeHtml(urls.portal)}</code> <button type="button" data-copy="${escapeHtml(urls.portal)}">کپی</button></p>`
       + '<p><a href="/admin/subscribers">بازگشت به فهرست مشترک‌ها</a></p>'
       + COPY_SCRIPT;
     return page(title, body, { wide: true });
@@ -1108,7 +1116,8 @@ function createApp({
     const sync = await syncAfterChange();
     if (sync.ok === false) log('error', 'rebuild after subscriber create failed', { error: sync.error || 'unknown' });
     sendHtml(res, 200, oneTimeTokenPage(session, 'مشترک ایجاد شد', created.subscriber.name, created.token,
-      'مشترک ایجاد شد.', sync));
+      'مشترک ایجاد شد.', sync),
+    { 'content-security-policy': PORTAL_CSP });
   }
 
   async function handleAdminSubscriberDetail(req, res, session, id) {
@@ -1213,7 +1222,8 @@ function createApp({
         const rotated = await rotateSubscriberToken(db, id);
         const sync = await syncAfterChange();
         if (sync.ok === false) log('error', 'rebuild after token rotation failed', { error: sync.error || 'unknown' });
-        sendHtml(res, 200, oneTimeTokenPage(session, 'توکن جدید', rotated.subscriber.name, rotated.token, 'توکن جدید صادر شد.', sync));
+        sendHtml(res, 200, oneTimeTokenPage(session, 'توکن جدید', rotated.subscriber.name, rotated.token, 'توکن جدید صادر شد.', sync),
+          { 'content-security-policy': PORTAL_CSP });
         return;
       } else { sendText(res, 404, 'not found'); return; }
     } catch (e) {
@@ -1406,8 +1416,8 @@ function createApp({
     if (AUDIT_ACTIONS.includes(action)) { where.push('action = ?'); args.push(action); }
     const targetId = Number.parseInt(target, 10);
     if (Number.isSafeInteger(targetId) && targetId >= 1) { where.push('target_type = ? AND target_id = ?'); args.push('subscriber', targetId); }
-    const sql = `SELECT id, actor, action, target_type, target_id, outcome, summary, created_at FROM audit_events${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY id DESC LIMIT 50 OFFSET ${offset}`;
-    const rows = await db.execute(sql, args);
+    const sql = `SELECT id, actor, action, target_type, target_id, outcome, summary, created_at FROM audit_events${where.length ? ` WHERE ${where.join(' AND ')}` : ''} ORDER BY id DESC LIMIT 50 OFFSET ?`;
+    const rows = await db.execute(sql, [...args, offset]);
     const countSql = `SELECT COUNT(*) AS c FROM audit_events${where.length ? ` WHERE ${where.join(' AND ')}` : ''}`;
     const total = Number((await db.execute(countSql, args)).rows[0].c);
     const pages = Math.max(1, Math.ceil(total / 50));

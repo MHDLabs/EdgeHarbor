@@ -2,11 +2,12 @@
 // CSRF protection, two forms:
 // 1. Pre-auth (setup/login/recovery pages have no session yet): a stateless
 //    HMAC token bound to purpose + timestamp, keyed from APP_ENCRYPTION_KEY.
-// 2. Session-bound: a random token per session; only its SHA-256 hash is
-//    stored in admin_sessions. Presented tokens are hashed and compared
-//    with timingSafeEqual over equal-length digests.
+// 2. Session-bound (derived, Phase 5): an HMAC token derived from the
+//    stored session token hash, keyed from APP_ENCRYPTION_KEY. Only its
+//    SHA-256 hash is stored in admin_sessions. Presented tokens are hashed
+//    and compared with timingSafeEqual over equal-length digests.
 const crypto = require('node:crypto');
-const { randomToken, hashToken, sha256Hex } = require('./auth');
+const { hashToken, sha256Hex } = require('./auth');
 const { deriveKey } = require('./config');
 
 const PRE_AUTH_TTL_MS = 15 * 60 * 1000;
@@ -28,11 +29,6 @@ function verifyPreAuthToken(encryptionKey, purpose, token, nowMs = Date.now()) {
   const a = Buffer.from(sha256Hex(token), 'hex');
   const b = Buffer.from(sha256Hex(expected), 'hex');
   return crypto.timingSafeEqual(a, b);
-}
-
-function issueSessionCsrfToken() {
-  const token = randomToken(32);
-  return { token, tokenHash: hashToken(token) };
 }
 
 // Derived per-session CSRF token (Phase 5): HMAC over the stored session
@@ -57,6 +53,6 @@ function verifySessionCsrfToken(presented, storedHash) {
 
 module.exports = {
   issuePreAuthToken, verifyPreAuthToken,
-  issueSessionCsrfToken, derivedSessionCsrfToken, verifySessionCsrfToken,
+  derivedSessionCsrfToken, verifySessionCsrfToken,
   PRE_AUTH_TTL_MS,
 };

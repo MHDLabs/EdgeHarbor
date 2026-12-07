@@ -192,6 +192,34 @@ async function getSubscriberById(db, id) {
   });
 }
 
+// Exact state counts for the dashboard, computed in SQL with the same
+// precedence as stateFor (archived > disabled > expired > quota-exceeded
+// > active). The dashboard must not count from a capped row fetch: with
+// more subscribers than the fetch limit the counts would silently stop
+// at the cap. `nowMs` is injectable for tests.
+async function subscriberStateCounts(db, nowMs = Date.now()) {
+  const r = await db.execute(
+    'SELECT '
+    + "COUNT(*) AS total, "
+    + "COALESCE(SUM(CASE WHEN s.archived_at IS NOT NULL THEN 1 ELSE 0 END), 0) AS archived, "
+    + "COALESCE(SUM(CASE WHEN s.archived_at IS NULL AND s.enabled = 0 THEN 1 ELSE 0 END), 0) AS disabled, "
+    + "COALESCE(SUM(CASE WHEN s.archived_at IS NULL AND s.enabled = 1 AND s.expires_at IS NOT NULL AND s.expires_at <= ? THEN 1 ELSE 0 END), 0) AS expired, "
+    + "COALESCE(SUM(CASE WHEN s.archived_at IS NULL AND s.enabled = 1 AND (s.expires_at IS NULL OR s.expires_at > ?) AND s.quota_bytes IS NOT NULL AND COALESCE(u.upload_total_bytes, 0) + COALESCE(u.download_total_bytes, 0) >= s.quota_bytes THEN 1 ELSE 0 END), 0) AS quota_exceeded "
+    + 'FROM subscribers s LEFT JOIN subscriber_usage u ON u.subscriber_id = s.id',
+    [nowMs, nowMs],
+  );
+  const row = r.rows[0];
+  const total = Number(row.total);
+  const archived = Number(row.archived);
+  const disabled = Number(row.disabled);
+  const expired = Number(row.expired);
+  const quotaExceeded = Number(row.quota_exceeded);
+  return {
+    total, archived, disabled, expired, quotaExceeded,
+    active: total - archived - disabled - expired - quotaExceeded,
+  };
+}
+
 async function listSubscribers(db, { search = '', state = 'all', limit = 20, offset = 0 } = {}) {
   const q = typeof search === 'string' ? search.trim() : '';
   const pattern = `%${q.replace(/[%_\\]/g, (c) => `\\${c}`)}%`;
@@ -382,6 +410,7 @@ module.exports = {
   createSubscriber,
   getSubscriberById,
   listSubscribers,
+  subscriberStateCounts,
   updateSubscriber,
   setSubscriberEnabled,
   rotateSubscriberUuid,
