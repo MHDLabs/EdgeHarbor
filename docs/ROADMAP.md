@@ -135,9 +135,11 @@ Deferred exit: test Worker deploy/update/disable/delete works; token never leaks
 
 ## Phase 7 — User-led end-to-end validation and release hardening
 
+> Naming note (8 Dec 2026, D-55): this Roadmap Phase 7 is the release-validation phase. The mission's "Phase 6 — Hardening" and "Phase 7 — Final validation" (8 Dec 2026) are the hardening/validation work on Phases 1–5 recorded in docs/DECISIONS.md §7.6; Roadmap Phase 6 (Cloudflare) above stays DEFERRED and untouched.
+
 Tasks:
-- [ ] Run full automated tests.
-- [ ] Run Ponytail audit and review.
+- [x] Run full automated tests. (8 Dec 2026: 119 tests green on five consecutive runs with the Xray fixture present, then 128 after Phase 6 fixes — local only.)
+- [x] Run Ponytail audit and review. (8 Dec 2026: docs/PONYTAIL-REVIEW.md + docs/PONYTAIL-AUDIT.md; every Must-fix dispositioned.)
 - [ ] Project owner runs real client traffic for each supported client/transport pair on Enzonic Deploy Free.
 - [ ] Verify WSS, data-plane egress, XHTTP if enabled, and actual client interoperability.
 - [ ] Verify data persistence after app restart and redeploy.
@@ -145,10 +147,10 @@ Tasks:
 - [ ] Verify current Enzonic terms/acceptable-use compliance, including provider clarification where needed.
 - [ ] Record actual runtime version, region, memory, bandwidth, database engine, and observed limits.
 - [ ] Project owner verifies backup/restore on a clean environment.
-- [ ] Test shutdown, process crash, config failure, database failure, stats failure.
-- [ ] Check dependency licenses and update NOTICE.md.
-- [ ] Verify clean Enzonic deployment docs.
-- [ ] Publish limitations and recovery guidance.
+- [ ] Test shutdown, process crash, config failure, database failure, stats failure. (Local equivalents pass in the automated suite + Phase 6 smoke/dribble probes; the Enzonic/host parts remain owner-led.)
+- [x] Check dependency licenses and update NOTICE.md. (8 Dec 2026: docs/DEPENDENCIES.md + NOTICE.md; `npm audit` still owed — D-56.)
+- [x] Verify clean Enzonic deployment docs. (8 Dec 2026: docs/DEPLOY-ENZONIC.md written as an owner-led checklist; NOT executed — no deployment occurred.)
+- [ ] Publish limitations and recovery guidance. (Limitations/recovery are written in docs/DEPLOY-ENZONIC.md §6–§7 and README; publication happens with the release, after owner deployment.)
 
 Release gate: there are no unresolved Must Fix security, data-loss, host-policy, process, network, persistence, or compatibility findings. Automated tests and code review do not substitute for real Enzonic and client validation.
 

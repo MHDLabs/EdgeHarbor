@@ -57,6 +57,13 @@ This register distinguishes product decisions from provider capabilities. An Enz
 | D-47 | Profile output fields: only verified fields; sing-box WS-only; Mihomo XHTTP >=1.19.22 | Locked (Phase 4, 7 Dec 2026) | VLESS URIs emit only `encryption`, `security`, `sni`, `type`, `host`, `path`, `mode` (xhttp). No `flow` on ws/xhttp, no REALITY/Vision/gRPC params, no `allowInsecure`, no `alpn`/`fp` (unverified for this topology). TLS/sni/host reflect the client-facing ingress (`PUBLIC_BASE_URL`/endpoint), never loopback. Mihomo: `ws-opts`/`xhttp-opts` per clash docs, `mode: packet-up`. sing-box: WebSocket transport only; XHTTP endpoints are omitted (never an `xhttp` transport, never faked as WS when WS is not enabled). If only XHTTP is enabled, sing-box output has empty `outbounds`. See docs/COMPATIBILITY.md. |
 | D-48 | Poller restart semantics: absent counter zeroes last-seen; smaller counter = restart delta | Locked (Phase 3, 7 Dec 2026) | A counter absent for a subscriber with non-zero last-seen zeroes the last-seen counters (totals untouched) so the next sample counts from zero — this closes the "restart + identical traffic = lost delta" case found in integration testing. A present-but-smaller counter is a restart: delta = current value, accumulated usage never decreases, one `stats.restart_detected` audit event. A manual usage reset sets last-seen to NULL (re-baseline on next sample) instead of zeroing, so pre-reset Xray traffic is not counted as new usage. Failed polls change no counter/total and only record failure state. |
 | D-49 | Admin `datetime-local` expiry is interpreted as UTC | Locked (Phase 5, 7 Dec 2026) | The edit/create forms say "UTC" next to the field; the submitted wall time is parsed as UTC and stored as epoch milliseconds. This follows INTERFACE-SPEC §2.5 ("interpreted and stored as UTC") literally; no Tehran-offset conversion is applied. Revisit only with an explicit spec change. |
+| D-50 | Flaky backup test: probabilistic no-op tamper | Locked (Phase 6, 8 Dec 2026) | The tamper test replaced one base64 character with fixed `A`; when the original character was already `A` (~1/64, measured 4/200) the file was the valid original and restore correctly returned 303. Fix is test-only: flip a decoded ciphertext byte and assert inequality. The assertion (200 + error + DB unchanged) was not weakened. Production restore code was correct. |
+| D-51 | Restore upload cap raised 1 MiB → 8 MiB | Locked (Phase 6, 8 Dec 2026) | Exports are uncapped, so a valid >1 MiB export could never be restored (413). 8 MiB bounds the admin-only authenticated upload while leaving room for thousands of records; marked `shortcut:` (no streaming restore). |
+| D-52 | Dashboard counts computed exactly in SQL | Locked (Phase 6, 8 Dec 2026) | `subscriberStateCounts` uses one CASE query with the `stateFor` precedence; the dashboard no longer counts from a capped 500-row fetch. The subscriber list's in-memory state filter remains a marked shortcut at the ~50-subscriber planned load. |
+| D-53 | One-time token page: copy buttons + script-permitting CSP | Locked (Phase 6, 8 Dec 2026) | The page shipped the copy script with no copy buttons and a CSP blocking inline scripts. It now renders copy buttons for token/Base64 link/portal link and is served with the portal CSP variant. |
+| D-54 | Foreign keys enforced on the local engine; remote unverified | Locked (Phase 6, 8 Dec 2026) | Verified empirically: `PRAGMA foreign_keys = 1` on the local libSQL/SQLite engine; orphan usage inserts and parent deletes fail. Whether the managed remote sqld engine enforces FKs the same way is unverified and stays an owner-deployment check. No PRAGMA or schema change was needed. |
+| D-55 | Mission Phases 6–7 are hardening/validation, NOT Roadmap Phase 6 | Locked (Phase 6–7, 8 Dec 2026) | Roadmap Phase 6 is the DEFERRED Cloudflare Worker connector and remains deferred. The mission's "Phase 6 — Hardening" and "Phase 7 — Final validation + release prep" are validation work on Phases 1–5; they tick only the non-owner items of Roadmap Phase 7. No Cloudflare work was done. |
+| D-56 | `npm audit` owed; registry audit endpoint blocked in the build sandbox | Open (Phase 7, 8 Dec 2026) | `npm audit` returned 403 `policy_denied` from the sandbox registry proxy; no audit result exists and none is claimed. Versions/licenses recorded in docs/DEPENDENCIES.md; a fresh audit on an unrestricted machine or in CI is required before release. |
 
 ## 2. Database decision
 
@@ -182,6 +189,60 @@ Local evidence (Node 24.22.1, temp libSQL file DBs, pinned Xray binary v26.11.9 
 - Shortcuts introduced in Phases 3–5: in-memory state filtering in `listSubscribers` (marked `shortcut:` in code — fine at ~50 subscribers; upgrade past a few hundred rows). The single-writer interactive-transaction pattern from Phase 1 is reused for lifecycle writes (unchanged, already marked in `src/db.js`); the manager `ports` constructor option exists for tests only and the production defaults are unchanged; empty-poll last-seen zeroing intentionally records no separate restart audit event (the zeroing itself is the record; upgrade if restart forensics are ever required).
 - CI blocker unchanged: `.github/workflows/ci.yml` exists locally only; pushing workflow files via the connector returns 403. It was left untouched. No CI run exists on the remote; never claim CI green.
 - Not proven: any Enzonic behavior; Mihomo >=1.19.22 / stock sing-box / v2rayN import or traffic; TLS-terminated ingress behavior for WS/XHTTP; DNS through the tunnel; tunnel-level abort timing (D-39, unchanged); backup restore against a real remote Enzonic database or a redeploy; 512 MB behavior with Node + Xray + QR generation.
+
+## 7.6 Phase 6–7 hardening + final validation — local proof only (8 Dec 2026)
+
+Phases 6–7 in the mission sense (D-55) hardened Phases 1–5 and prepared
+release documentation. No Enzonic deployment, login, or live test occurred;
+no real client imported a profile; every host gate stays UNKNOWN.
+
+Local evidence (Node 24.22.1, temp libSQL file DBs, pinned Xray binary
+v26.11.9 re-established in /tmp only: zip + `.dgst` re-downloaded over
+HTTPS, SHA-256 verified byte-for-byte against the `.dgst`
+`b651f7e1…ed95f82`, only the `xray` executable extracted):
+
+- Full suite with the fixture present: 119 tests, 119 pass, 0 fail,
+  0 skipped, on five consecutive runs before the Phase 6 fixes (the 20
+  skips the coordinator saw earlier were the absent /tmp fixture, not
+  passes). After the Phase 6 fixes the suite is 128 tests; closing
+  counts are recorded in the Phase 6–7 handoff report.
+- Flaky backup test investigated and fixed at the root cause (D-50);
+  backup isolation runs green repeatedly afterwards.
+- Hardening fixes: one-time-page copy buttons + CSP (D-53), exact SQL
+  dashboard counts (D-52), 8 MiB restore cap (D-51), logger secret
+  scrubbing, rate-limit insert-race fallback, stale `shortcut:` marker
+  refreshed, checkbox CSS fix, upgrade-refusal reason text. Regression
+  tests added for every fix.
+- FK enforcement verified empirically on the local engine (D-54);
+  migration atomicity/idempotency re-verified including migration 003.
+- A 40-second XHTTP dribble through the real Xray client + Node ingress
+  survived the 30-second request timeout (all 9 chunks); long-lived
+  tunnel behavior beyond 40 s and through the real ingress remains
+  unverified.
+- Startup smoke with a temp file DB: `/healthz` 200, `/readyz` 200,
+  SIGTERM exit 0, no orphan Xray. Local RSS (development mode, local
+  file DB, no traffic load): Node ~81 MiB idle, ~82 MiB with Xray
+  running (~32 MiB) and one active subscriber — LOCAL ONLY, never an
+  Enzonic measurement; transient scrypt hashing (up to ~128 MiB per
+  concurrent verification, max 2) is the main headroom risk.
+- Ponytail Full review + audit run over the whole repo (docs/
+  PONYTAIL-REVIEW.md, docs/PONYTAIL-AUDIT.md, 8 Dec 2026); every
+  Must-fix dispositioned. Debt scan: 10 `shortcut:` markers, all with
+  limit + upgrade trigger, 0 `ponytail:` markers, 0 no-trigger rows.
+- Dependency/license review: 51 packages recorded in
+  docs/DEPENDENCIES.md; NOTICE.md updated for `qrcode` + transitives.
+  `npm audit` blocked (D-56).
+- Owner-led deploy checklist + environment reference written as
+  docs/DEPLOY-ENZONIC.md (not executed). Security review written as
+  docs/SECURITY-REVIEW.md (code review only, no penetration test).
+- CI blocker unchanged: `.github/workflows/ci.yml` exists locally only;
+  pushing workflow files via the connector returns 403. Per the owner's
+  00:15 instruction (8 Dec 2026) this is a browser-required item for a
+  browser-capable agent. No CI run exists; CI green is not claimed.
+- Not proven: any Enzonic behavior; real-client imports/traffic;
+  TLS-terminated ingress; DNS through the tunnel; tunnel disconnect
+  timing (D-39, unchanged); remote-DB FK/batch/transaction semantics;
+  512 MB behavior under real load; screen-reader accessibility pass.
 
 ## 8. Change control
 

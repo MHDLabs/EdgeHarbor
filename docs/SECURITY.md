@@ -27,7 +27,7 @@ The Enzonic public ingress is a trusted TLS termination boundary only to the ext
 ## Administrator authentication
 
 - No default password.
-- First setup only when no admin exists; require one-time SETUP_TOKEN and invalidate after setup.
+- First setup only when no admin exists; require one-time SETUP_TOKEN. The setup route becomes unavailable once an admin exists; the owner must remove SETUP_TOKEN from the deployment environment afterwards (the application cannot invalidate the environment variable itself).
 - Password hashes use scrypt or another maintained password KDF with a unique random salt and suitable work factor.
 - Never plain SHA-256, fixed salt, plaintext, or reversible password encryption.
 - Session tokens are cryptographically random; store only hashes.

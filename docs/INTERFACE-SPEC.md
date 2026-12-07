@@ -29,7 +29,11 @@ Fields:
 - Confirm password: must match.
 
 Actions:
-- Create administrator: validates input, creates admin, invalidates one-time setup token.
+- Create administrator: validates input, creates admin. The setup route
+  becomes unavailable (404) once an administrator exists; the owner must
+  still remove `SETUP_TOKEN` from the deployment environment afterwards,
+  because the application cannot invalidate the environment variable
+  itself.
 - No reset, invite, or second-admin action.
 
 The page is not available after the first administrator exists. It must not reveal whether a guessed setup token is close to valid.
@@ -88,7 +92,9 @@ Controls:
 - Create subscriber.
 - Open detail.
 
-Do not expose UUIDs or subscription tokens in the table. Pagination is not required until real test data proves it is needed; do not build a generic table framework preemptively.
+Do not expose UUIDs or subscription tokens in the table. The list is
+paginated (20 per page) with the state filter above; dashboard totals are
+computed exactly in SQL and are not subject to the page size.
 
 ### 2.5 Create/edit subscriber form
 
@@ -116,6 +122,11 @@ Show:
 - Expiry or No expiry.
 - Created and last-updated timestamps.
 - Subscription link state; reveal/copy tokenized URLs only on an explicit protected action.
+
+Subscription and portal URLs are shown exactly once: on the
+create-subscriber and rotate-token responses. The detail page shows no
+token or URL and explains that a new token must be issued by rotation;
+the token itself is never stored and cannot be recovered afterwards.
 
 Actions:
 - Edit: change name/quota/expiry/manual enabled flag.
@@ -178,6 +189,9 @@ Show:
 - Safe, redacted summary.
 
 Filter by event category only if needed by actual volume. No request-body viewer, destination history, raw credential fields, or unrestricted log download in v1.
+
+Implemented filters: event category (allowlisted action list), subscriber
+id, and pagination (50 per page).
 
 ### 2.10 Backup and restore
 
