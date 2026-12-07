@@ -69,6 +69,19 @@ Old UUID environment variable may be offered for one-time import after explicit 
 ## Explicit non-goals
 No protocols/transports beyond VLESS/XHTTP/WS; no REALITY, Vision, VMess, Trojan, Shadowsocks, SOCKS, WireGuard, gRPC transport, arbitrary UDP; no multi-node/cluster/load balancing; no multiple admins or public registration; no payments/billing/Telegram bots; no scanners or endpoint discovery; no unverified device limits; no automatic quota reset; no raw Xray JSON or arbitrary shell; no plugin system; no analytics/telemetry/external fonts; no synthetic traffic to evade hosting policies.
 
+## Approved implementation baseline
+
+- Reference host environment: Linux with durable local storage, executable official Xray binary, public HTTPS ingress, WebSocket upgrade support, and streaming HTTP forwarding. The application remains host-neutral; a provider is not declared supported until owner-led acceptance proves these requirements.
+- Runtime: Node.js 26.x is the primary LTS target. Node.js 24.x is the minimum compatibility line. Node 26 is the default development/runtime recommendation.
+- SQLite driver: better-sqlite3 13.2.0, locked in package-lock.json. Do not use the release-candidate built-in node:sqlite API.
+- Initial capacity planning target: 50 subscriber records and 10 concurrent sessions. These are sizing and test assumptions, not enforced account or connection limits and not a performance guarantee.
+- Administrator interface and subscriber portal are Persian (fa-IR), RTL, and self-hosted. No remote fonts, frameworks, analytics, or UI assets.
+- Legacy UUID migration is opt-in during first setup. The old UUID can become the first subscriber's credential; old usage counters are not imported, and old subscription links are invalidated.
+- The administrator can change their password while authenticated. Changing it revokes all active sessions. Emergency recovery is available only through the local admin:reset-password command; no public password-reset route exists.
+- Backups are manual, encrypted files downloaded from and restored through the admin interface. The backup encryption key is derived from APP_ENCRYPTION_KEY and is never embedded in the backup. No cloud backup target is included in v1.
+- Cloudflare Worker remains optional and is implemented only after the direct origin features are complete.
+- Supported profile targets remain: generic VLESS URI/Base64, Mihomo (XHTTP and WebSocket), and sing-box (WebSocket only). v2rayN/v2rayNG support is recorded only for exact tested core/client versions.
+
 ## Release boundary
 Real deployment, both transport paths, client interoperability, persistence after redeploy, and backup recovery are verified by the project owner during final Phase 7 acceptance. Until then, these are requirements, not claimed capabilities.
 
