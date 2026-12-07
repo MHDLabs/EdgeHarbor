@@ -34,6 +34,8 @@ Renaming the repository, refactoring, language conversion, AI-assisted rewriting
 ## Current dependencies
 
 - `@libsql/client` 0.18.0 — MIT license (remote libSQL client, added Phase 1). Verify the exact license text in the installed package before redistribution.
+- `qrcode` 1.5.4 — MIT license (QR codes as inline SVG, one per VLESS URI, added Phase 4; see docs/DECISIONS.md D-45). Pure JavaScript; its installed transitive dependencies are `dijkstrajs` 1.0.3 (MIT), `pngjs` 5.0.0 (MIT), and `yargs` 15.4.1 (MIT) with its own transitive packages. PNG generation is never used: only SVG output is requested.
+- Transitive dependencies of `@libsql/client` 0.18.0 (from `package-lock.json`, verified 8 Dec 2026): `@libsql/core` 0.18.0 (MIT), `@libsql/hrana-client` 0.10.0 (MIT), `@libsql/isomorphic-ws` 0.1.5 (MIT), `libsql` 0.5.29 (MIT) with its optional platform-native packages (`@libsql/linux-x64-gnu`, `linux-x64-musl`, `linux-arm64-gnu`, `linux-arm64-musl`, `linux-arm-gnueabihf`, `linux-arm-musleabihf`, `darwin-arm64`, `darwin-x64`, `win32-x64-msvc`, all 0.5.29, MIT), `@neon-rs/load` 0.0.4 (MIT), `detect-libc` 2.0.2 (Apache-2.0), `js-base64` 3.9.8 (BSD-3-Clause), `ws` 8.23.1 (MIT, used by the hrana WebSocket client), and the `yargs`/`cliui` family (MIT/ISC). The full 51-package list with versions and licenses is recorded in docs/DEPENDENCIES.md. No dependency is GPL-licensed; no dependency license requires source disclosure for this use. `ws` 8.23.1 postdates the known ws 8.17.x denial-of-service fixes; `npm audit` could not run in the build sandbox (registry audit endpoint blocked by policy), so a fresh audit on the deployment/CI machine is still owed — see docs/DEPENDENCIES.md.
 
 ## Future dependencies and bundled artifacts
 

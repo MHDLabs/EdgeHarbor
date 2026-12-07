@@ -1,6 +1,6 @@
 # EdgeHarbor
 
-**Status: Phases 3–5 implemented and locally tested (7 Dec 2026): subscriber lifecycle + traffic accounting, subscription engine + portal, and admin UI. Nothing has been verified on Enzonic Deploy or with real clients; there is no production proxy claim.**
+**Status: Phases 3–5 implemented and locally tested (7 Dec 2026), hardening + final validation completed locally (8 Dec 2026): route/state-change audit, flaky-test root-cause fix, dependency/license review, Ponytail review + audit, and an owner-led Enzonic deploy checklist. Nothing has been verified on Enzonic Deploy or with real clients; there is no production proxy claim and no CI run.**
 
 EdgeHarbor is the independent MHDLabs evolution of the original CFnew Node.js project. Its primary goal is to turn that fork into a more capable, reliable, and professionally maintained VLESS gateway and subscription application, with **Enzonic Deploy Free (Hobby) as the first and required deployment target**.
 
@@ -61,6 +61,10 @@ These limits are a deployment design envelope, not a performance guarantee. Rech
 | [Security policy](docs/SECURITY.md) | Threat model and security requirements |
 | [Roadmap](docs/ROADMAP.md) | Ordered work and exit criteria |
 | [Acceptance criteria](docs/ACCEPTANCE.md) | Tests required before a feature or release |
+| [Enzonic deploy checklist](docs/DEPLOY-ENZONIC.md) | Owner-led deployment steps, environment reference, and post-deploy checks (not executed) |
+| [Security review](docs/SECURITY-REVIEW.md) | Phase 6–7 hardening review, 8 Dec 2026 (code review only, no live test) |
+| [Dependencies](docs/DEPENDENCIES.md) | Pinned versions, licenses, and vulnerability-review status |
+| [Ponytail review](docs/PONYTAIL-REVIEW.md) / [audit](docs/PONYTAIL-AUDIT.md) | Canonical English review + audit, 8 Dec 2026 |
 | [References](docs/REFERENCES.md) | Enzonic and upstream technical sources |
 | [Source attribution](NOTICE.md) | Inherited code and third-party notices |
 
@@ -68,7 +72,7 @@ These limits are a deployment design envelope, not a performance guarantee. Rech
 
 Phase 1 foundation was implemented and locally tested on 7 Dec 2026: the inherited `server.js` custom proxy, `preferred.js` remote catalog polling, and the dummy node were removed, and a Node.js control plane (config validation, remote libSQL migrations, auth/sessions/CSRF/rate limits, setup/recovery, encryption helpers, `/healthz`/`/readyz`) took their place. Phase 2 (7 Dec 2026) added the official Xray-core data plane as local proof only: pinned binary acquisition with `.dgst` verification, validated loopback-only config generation, supervised lifecycle with last-known-good persistence, Node ingress proxying for `/ws` and `/xhttp`, and per-user stats — all proven locally with the official Xray client binary. Phases 3–5 (7 Dec 2026) added, locally tested only: subscriber lifecycle + sampled traffic accounting with rebuild policy, subscription outputs + read-only portal with QR codes, and the Persian RTL admin UI with encrypted backup/restore. The startup rebuild starts Xray only when at least one subscriber is active (D-41). Real Mihomo/sing-box/v2ray client imports, real TLS ingress, and all Enzonic host gates remain unverified, and the Cloudflare Worker connector is deferred.
 
-The main unresolved host gates are executable Xray/child-process support, remote-database behavior from Deploy, outbound TCP/UDP, XHTTP streaming/ALPN, the precise Node runtime version, and Deploy policy scope. None has been verified on Enzonic; no live test, login, or deployment has occurred. Do not present any of them as verified, and do not describe this repository as a working proxy.
+The main unresolved host gates are executable Xray/child-process support, remote-database behavior from Deploy, outbound TCP/UDP, XHTTP streaming/ALPN, the precise Node runtime version, and Deploy policy scope. None has been verified on Enzonic; no live test, login, or deployment has occurred. Do not present any of them as verified, and do not describe this repository as a working proxy. The owner-led deployment checklist is [docs/DEPLOY-ENZONIC.md](docs/DEPLOY-ENZONIC.md); it has not been executed.
 
 ## Product identity and source
 
