@@ -9,13 +9,14 @@ Phases are sequential. A phase is not complete because code exists; its exit cri
 ## Phase 1 — Application foundation
 
 Tasks:
-- [ ] Set supported Node baseline and package scripts.
-- [ ] Add the minimum maintained SQLite driver.
+- [ ] Set Node.js 26.x as primary and Node.js 24.x as minimum compatibility; align package metadata and scripts.
+- [ ] Pin better-sqlite3 13.2.0 and its lockfile dependencies.
 - [ ] Implement DATA_DIR and DB initialization.
 - [ ] Add numbered transactional schema migrations.
 - [ ] Add APP_ENCRYPTION_KEY validation and AES-256-GCM helper.
-- [ ] Add first-run setup gated by SETUP_TOKEN.
-- [ ] Add password hashing, login, sessions, logout, CSRF, and rate limits.
+- [ ] Add first-run setup gated by SETUP_TOKEN, with optional one-time legacy UUID import path reserved for Phase 3.
+- [ ] Add password hashing, login, sessions, logout, CSRF, and persistent rate limits.
+- [ ] Add authenticated password change, session-wide revocation, and local-only emergency reset command.
 - [ ] Add liveness/readiness distinction.
 - [ ] Test encryption, setup lockout, password verification, sessions, CSRF, and migrations.
 
@@ -70,7 +71,7 @@ Tasks:
 - [ ] Endpoint list and validation.
 - [ ] Xray status/version/error visibility.
 - [ ] Recent audit events and redacted operational logs.
-- [ ] Database backup and restore.
+- [ ] Encrypted database backup download and validated restore upload using a key derived from APP_ENCRYPTION_KEY.
 - [ ] Accessible responsive styling and self-hosted assets.
 
 Exit: actions are authenticated, CSRF-protected, validated, audited; no secrets leak; keyboard/narrow-screen access works; restore reproduces users and Xray state.
