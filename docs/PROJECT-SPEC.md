@@ -135,6 +135,8 @@ The original CFnew implementation and useful behavior are the product's starting
 
 ## Cloudflare Worker
 
+DEFERRED 7 Dec 2026 (docs/DECISIONS.md D-29; ROADMAP Phase 6) — optional future scope only, not approved v1 work. The design below is retained as a deferred record.
+
 Optional later connector for one fixed, reviewed HTTP/WebSocket forwarder to one origin. It is not an Xray server and must not bypass Enzonic host restrictions or sleep/usage rules.
 
 ## Explicit non-goals

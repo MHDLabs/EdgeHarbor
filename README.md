@@ -1,8 +1,10 @@
 # EdgeHarbor
 
-**Status: planning and specification review. No implementation phase has started.**
+**Status: Phase 1 foundation implemented and locally tested (7 Dec 2026). Nothing has been verified on Enzonic Deploy; there is no proxy/data-plane claim.**
 
 EdgeHarbor is the independent MHDLabs evolution of the original CFnew Node.js project. Its primary goal is to turn that fork into a more capable, reliable, and professionally maintained VLESS gateway and subscription application, with **Enzonic Deploy Free (Hobby) as the first and required deployment target**.
+
+Phase 1 (7 Dec 2026) replaced the inherited custom Node proxy with a Node.js control plane only: platform-aware startup and config validation, remote libSQL persistence with migrations, scrypt password hashing, sessions/CSRF/persistent rate limits, first-run setup and env-var recovery, AES-256-GCM helpers, and `/healthz`/`/readyz`. The Xray data plane (Phase 2), subscribers (Phase 3), subscriptions (Phase 4), and admin UI (Phase 5) do not exist yet. The Cloudflare Worker connector is DEFERRED and is not v1 work. No Enzonic host behavior — port variable, Node version, binary execution, egress, streaming/ALPN, persistence, or policy scope — has been verified; every host gate in docs/DECISIONS.md remains open. Do not describe this repository as a working proxy.
 
 This is not a generic VPS installer or a 3x-ui-style panel intended to assume a complete Linux server. The application must fit the managed web-app runtime, networking, storage, and resource limits of Enzonic Deploy. Existing CFnew behavior and source are the starting point for the product; changes must be deliberate improvements, not an unrelated replacement product.
 
@@ -64,9 +66,9 @@ These limits are a deployment design envelope, not a performance guarantee. Rech
 
 ## Current status and known gaps
 
-No implementation phase has started. The existing root `server.js` is inherited CFnew code and is not proof that the planned Xray-based architecture runs on Enzonic Deploy. The current repository metadata and parts of the old planning baseline still contain VPS/Linux, local SQLite, and Node 24+ assumptions; those must be reconciled only after Enzonic compatibility has been established.
+Phase 1 foundation was implemented and locally tested on 7 Dec 2026: the inherited `server.js` custom proxy, `preferred.js` remote catalog polling, and the dummy node were removed, and a Node.js control plane (config validation, remote libSQL migrations, auth/sessions/CSRF/rate limits, setup/recovery, encryption helpers, `/healthz`/`/readyz`) took their place. Xray integration, subscribers, subscriptions, and the admin UI do not exist yet, and the Cloudflare Worker connector is deferred.
 
-The main unresolved host gates are executable Xray/child-process support, persistent database selection, outbound TCP/UDP, XHTTP streaming/ALPN, and the precise Node runtime version. Do not present any of them as verified.
+The main unresolved host gates are executable Xray/child-process support, remote-database behavior from Deploy, outbound TCP/UDP, XHTTP streaming/ALPN, the precise Node runtime version, and Deploy policy scope. None has been verified on Enzonic; no live test, login, or deployment has occurred. Do not present any of them as verified, and do not describe this repository as a working proxy.
 
 ## Product identity and source
 

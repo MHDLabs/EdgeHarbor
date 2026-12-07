@@ -20,9 +20,20 @@ Do not describe every file in this repository as GPL-3.0-only unless its copyrig
 
 Renaming the repository, refactoring, language conversion, AI-assisted rewriting, or replacing parts of the implementation does not erase obligations attached to inherited material. Clearly mark substantial changes and preserve source attribution.
 
-## Direct dependency in the initial baseline
+## Direct dependencies in the initial baseline
 
-- ws 8.23.1 — MIT license, as recorded in package-lock.json.
+- ws 8.23.1 — MIT license, as recorded in the initial `package-lock.json`. Removed in Phase 1 (7 Dec 2026): the custom WebSocket proxy it served was deleted; Phase 1 uses raw Node `http` only.
+- better-sqlite3 13.2.0 — MIT license, as recorded in the initial `package-lock.json`. It was declared in the initial `package.json` but was a dead dependency (no code imported it) and is a local SQLite driver, not a remote libSQL client. Removed in Phase 1 (7 Dec 2026) when the database client became `@libsql/client` 0.18.0 (see below).
+
+## Phase 1 changes (7 Dec 2026) — attribution preserved
+
+- The inherited `server.js` custom VLESS/TCP/UDP proxy implementation was deleted and replaced by a new Node control plane (`server.js` entry + `src/` modules). The inherited implementation remains attributed here and in LICENSES/CFNEW-SOURCE-LICENSE.txt; deletion does not erase the attribution obligation for the fork lineage.
+- `preferred.js` and `preferred-catalog.json` (inherited CFnew preferred-endpoint logic and data snapshot) were deleted because remote catalog polling is prohibited by the product specification (D-16). The CFnew source attribution above still applies to the fork lineage.
+- No `legacy/` directory exists in this repository, and no inherited prototype files are archived under one. (An earlier draft of this notice incorrectly claimed otherwise; corrected 7 Dec 2026.)
+
+## Current dependencies
+
+- `@libsql/client` 0.18.0 — MIT license (remote libSQL client, added Phase 1). Verify the exact license text in the installed package before redistribution.
 
 ## Future dependencies and bundled artifacts
 
@@ -35,5 +46,3 @@ Before adding or shipping a dependency, binary, font, icon set, template, or oth
 
 Do not copy source code, CSS, images, fonts, or branded assets from WhitePanel-UI. It is a visual reference only; see docs/REFERENCES.md.
 
-
-The inherited CFnew prototype files that were part of the original fork are archived under `legacy/` and are not loaded by the EdgeHarbor application entry point. They remain subject to the inherited source-license terms above.

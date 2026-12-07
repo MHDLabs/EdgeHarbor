@@ -119,9 +119,9 @@ Track numbered migrations with:
 
 Each migration runs transactionally. A failed migration must not leave a partially upgraded schema.
 
-## 9. Phase 6 Cloudflare records
+## 9. Phase 6 Cloudflare records — DEFERRED
 
-Add only when the Worker connector phase begins.
+DEFERRED 7 Dec 2026 (docs/DECISIONS.md D-29; ROADMAP Phase 6). Add only when the Worker connector phase begins, if it ever does. The schema below is a deferred record, not v1 work.
 
 Account connection:
 - account_id.

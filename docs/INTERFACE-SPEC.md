@@ -44,7 +44,7 @@ Actions:
 - No username recovery or email reset route because v1 has one local admin.
 - Rate-limit failed attempts and avoid account-state leakage.
 - The authenticated administrator can change their password using the current password; a successful change revokes every active session.
-- Emergency recovery is available only through the local `npm run admin:reset-password` command. There is no public recovery endpoint.
+- Emergency recovery uses NO local command and NO public unauthenticated reset: the owner sets a new `RECOVERY_TOKEN` in the deployment environment variables and redeploys/restarts, then uses the `POST /setup-recovery` endpoint (protected by that token, rate-limited, and CSRF-protected) to set a new password; a successful recovery revokes every active session. The owner then removes `RECOVERY_TOKEN` from the environment and redeploys. There is no `npm run admin:reset-password` script and no SSH/local-CLI recovery path on Enzonic Deploy.
 
 ### 2.3 Dashboard
 
@@ -182,8 +182,8 @@ Filter by event category only if needed by actual volume. No request-body viewer
 ### 2.10 Backup and restore
 
 Actions:
-- Create backup: produces an encrypted SQLite backup and version manifest for download.
-- Restore backup: accepts an encrypted backup upload, requires explicit confirmation, validates the backup and encryption key, and follows the documented safe restore sequence.
+- Create backup: produces an encrypted export of the durable records held in the selected remote database, plus a version manifest, for download. (Not an "encrypted SQLite backup": production data does not live in a local SQLite file. The exact export format is defined when this feature is implemented in Phase 5.)
+- Restore backup: accepts an encrypted backup upload, requires explicit confirmation, validates the backup and encryption key, and follows the documented safe restore sequence against the remote database.
 - Backup encryption uses a purpose-derived key from `APP_ENCRYPTION_KEY`; the key is not stored inside the backup.
 - No remote/cloud storage target in v1.
 - Never overwrite the active DB before validating the backup and encryption key.

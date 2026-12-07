@@ -138,7 +138,9 @@ A failed stats call marks accounting degraded; it must not reset usage or reacti
 
 Unknown paths return 404. Health must distinguish app liveness from data-plane readiness. HTTP 200 alone does not prove proxy functionality.
 
-## 11. Cloudflare Worker boundary
+## 11. Cloudflare Worker boundary — DEFERRED (not approved v1 work)
+
+DEFERRED 7 Dec 2026 (docs/DECISIONS.md D-29; ROADMAP Phase 6). The following boundary is retained only as the deferred design record. Do not implement it as v1 work.
 
 Later Worker is one fixed reviewed edge forwarder to one configured origin. Forward only explicitly approved paths. Deny /admin, /api, /setup, /portal, /sub, and unknown paths. No VLESS parsing, user database, UUID issuance, stats, quotas, or user-supplied code. Origin remains authoritative. Never use Worker to bypass Enzonic sleep, resource, network, or acceptable-use rules.
 

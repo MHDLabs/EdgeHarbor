@@ -2,6 +2,21 @@
 
 Research snapshot: 2026-12-07. Recheck live documentation when each roadmap phase begins; provider plans, terms, client support, and runtime behavior can change.
 
+## 0. Research conducted 7 Dec 2026 — documented vs UNKNOWN, no live test
+
+On 7 Dec 2026, public-web research syntheses were gathered on (a) Enzonic Deploy/Databases/Terms, (b) Xray-core releases/config/stats and client compatibility (Mihomo, sing-box, VLESS URIs, base64 subscriptions), and (c) the Ponytail workflow. No live Enzonic test, login, deployment, or account access occurred at any point; nothing in this file proves live host behavior.
+
+Enzonic classification summary (1 = documented, 3 = UNKNOWN; no Deploy capability was found documented-and-unsupported):
+
+- Documented: Server Mode exists (WebSocket servers named as an example); Free/Hobby Server Mode is 1 instance / 512 MB / sleeps after 15 idle minutes; auto-HTTPS + free/custom domains; managed Databases incl. libSQL 0.24 over HTTPS:443 and PostgreSQL 17:5432; Free 150 GB / 3,000 build minutes; general Terms §4 contains a conditional allowance for proxy/VPN/tunnel software naming Xray.
+- UNKNOWN (never convert to supported): the listener-port variable and bind requirements; the Node.js runtime version and engines handling; binary execution and `child_process` supervision; outbound TCP egress; UDP DNS; HTTP streaming/backpressure; HTTP/2 + ALPN through ingress; filesystem writability/persistence; how the 512 MB allowance is accounted and what happens when exceeded; whether the Terms §4 allowance applies specifically to Deploy (the page describes game-server hosting and never names Deploy); sleep/wake latency and in-flight-connection behavior; how Deploy receives managed-DB connection details and whether libSQL-over-HTTPS works from Server Mode; build/start determinism for a plain Node app.
+
+Xray pin (CONDITIONAL, must be re-checked at build time): v26.11.9 (released 9 Nov 2026, per secondary corroboration on 7 Dec 2026; the official releases page could not be independently confirmed that day). The quoted SHA-256 `b651f7e1…` is UNVERIFIED — always download the `.dgst` file for the exact tag at build time and compare with `sha256sum`, never hard-code the quoted hash. `xray run -test` prints `Configuration OK.` and exits 0 on valid config. Stats names are `user>>>email>>>traffic>>>uplink|downlink`. Whether the pinned binary accepts `method` vs legacy `network` naming MUST be determined empirically against the pinned binary (Phase 2). Mihomo >= 1.19.22 supports XHTTP; official sing-box does NOT support XHTTP (through 1.14.x) — never emit XHTTP for stock sing-box clients.
+
+Ponytail: upstream commit `ebd8654c2c627f721eb8f9c0d1bd4090a29f9e10` (main, accessed 7 Dec 2026); reviewed upstream package version 5.3.3 (per AGENTS.md). Full mode is the default. Canonical English review/audit reports + Persian summary; `shortcut: <limit>, <when to upgrade>` markers require BOTH parts; never cut trust-boundary validation, security, or accessibility.
+
+Database/KDF evidence from the Phase 1 evaluation (7 Dec 2026, Node 24.22.1, scratch directory outside the tree) is recorded in docs/DECISIONS.md §7.1.
+
 ## 1. Enzonic Deploy — primary target
 
 - Deploy console: https://deploy.enzonic.com/new
@@ -101,7 +116,8 @@ Workers document WebSocket handling and outbound TCP through cloudflare:sockets 
 - https://github.com/WiseLibs/better-sqlite3
 - https://www.npmjs.com/package/better-sqlite3
 - https://github.com/tursodatabase/libsql-client-ts
-- https://www.postgresql.org/docs/
+- https://www.npmjs.com/package/@libsql/client (`@libsql/client` 0.18.0 selected in Phase 1 for remote libSQL; see docs/DECISIONS.md §7.1 for evaluation evidence)
+- https://www.postgresql.org/docs/ (PostgreSQL evaluated as the alternative in Phase 1; rejected for now because no local server was available to test transactions/CI — see D-25)
 
 The previous plan selected Node 26.x / Node 24.x and better-sqlite3 13.2.0. Those are not confirmed as compatible with Enzonic Deploy Server Mode. Confirm the actual host runtime and remote database driver before implementation. better-sqlite3 is a local SQLite driver; it is not itself a client for Enzonic's hosted libSQL-over-HTTPS service.
 

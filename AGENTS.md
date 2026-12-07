@@ -26,6 +26,8 @@ Primary deployment console: https://deploy.enzonic.com/new
 4. Define the smallest complete scope before writing code.
 5. The project owner has prohibited code writing without explicit permission. A request to review, plan, document, approve architecture, or prepare a prompt is not permission to write or modify application code. Documentation-only changes are allowed when requested.
 
+> Dated note (7 Dec 2026): the owner authorized the EdgeHarbor mission on MHDLabs/EdgeHarbor `main` (Persian confirmation 21:04 Tehran 7 Dec 2026, naming the EdgeHarbor workspace and the execution-risk warning), and the mission coordinator confirmed that authorization supersedes this item 5 FOR THIS MISSION ONLY (recorded in docs/DECISIONS.md D-30). The prohibition above is NOT removed and still applies to all other work. The mission authorization does not cover deploying to Enzonic, live Enzonic tests, Cloudflare work, synthetic traffic, or quota/AUP evasion.
+
 ## Smallest complete change
 
 - First ask whether the feature needs to exist.

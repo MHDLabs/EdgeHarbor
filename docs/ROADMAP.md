@@ -1,14 +1,14 @@
 # Development Roadmap
 
-Status: Enzonic-first planning baseline. Last reviewed 2026-12-07.
+Status: Enzonic-first planning baseline. Phase 0/1 foundation work (docs reconciliation + control-plane foundation) was implemented 7 Dec 2026; every Enzonic host gate below remains UNVERIFIED — no live Enzonic test, login, or deployment has occurred. Last reviewed 2026-12-07.
 
 The primary delivery target is Enzonic Deploy Free (Hobby), Server Mode. The project is an advanced evolution of the original CFnew fork, not a generic VPS management panel.
 
-No implementation phase has started. Work must stay within the product-owner's explicit authorization: documentation and review do not authorize application-code changes.
+Work must stay within the product-owner's explicit authorization: documentation and review do not authorize application-code changes, except for the single mission authorization recorded in docs/DECISIONS.md (D-30), which covers this EdgeHarbor mission only.
 
 ## Phase 0 — Enzonic feasibility gate
 
-This gate must be resolved before implementing components that depend on undocumented host behavior.
+This gate must be resolved before implementing components that depend on undocumented host behavior. Research syntheses on Enzonic, Xray-core/clients, and Ponytail were received 7 Dec 2026 and are summarized in docs/REFERENCES.md; they establish what is documented vs UNKNOWN but prove nothing about the live host. All gate items below remain open.
 
 Tasks:
 - [ ] Confirm from the Enzonic project/build output which Node.js version Server Mode actually uses.
@@ -32,20 +32,22 @@ Gate behavior:
 
 ## Phase 1 — Enzonic application foundation
 
-Tasks:
-- [ ] Confirm the supported Node runtime and align the project runtime requirement through an explicitly authorized configuration change.
-- [ ] Establish the single Server Mode entrypoint and assigned-port behavior.
-- [ ] Select the remote managed database and client before implementing persistent state.
-- [ ] Add numbered migrations for the selected database.
-- [ ] Add APP_ENCRYPTION_KEY validation and AES-256-GCM helper.
-- [ ] Add first-run setup gated by SETUP_TOKEN.
-- [ ] Add password hashing, login, sessions, logout, CSRF, and persistent rate limits.
-- [ ] Define emergency password recovery using only mechanisms available on Enzonic Deploy.
-- [ ] Add liveness/readiness distinction.
-- [ ] Test encryption, setup lockout, password verification, sessions, CSRF, and migrations.
-- [ ] Prove user/admin data survives application restart and redeploy.
+Status: implemented 7 Dec 2026 (local tests only; host gates still open). The inherited custom Node proxy, remote catalog polling, and dummy node were removed; see docs/DECISIONS.md §7.
 
-Exit: one Enzonic Server Mode instance starts on the assigned port; remote DB is authoritative; first admin can be safely created; secrets are handled correctly; data survives redeploy; no VPS-only dependency exists.
+Tasks:
+- [x] Confirm the supported Node runtime and align the project runtime requirement through an explicitly authorized configuration change. (Locally tested major only: Node 24.22.1; Enzonic runtime still UNKNOWN — gate R-06 open.)
+- [x] Establish the single Server Mode entrypoint and assigned-port behavior. (PORT, then SERVER_PORT, then 3000; port variable still UNKNOWN.)
+- [x] Select the remote managed database and client before implementing persistent state. (Remote libSQL via `@libsql/client` 0.18.0; remote behavior unverified.)
+- [x] Add numbered migrations for the selected database.
+- [x] Add APP_ENCRYPTION_KEY validation and AES-256-GCM helper.
+- [x] Add first-run setup gated by SETUP_TOKEN.
+- [x] Add password hashing, login, sessions, logout, CSRF, and persistent rate limits.
+- [x] Define emergency password recovery using only mechanisms available on Enzonic Deploy. (Env-var `RECOVERY_TOKEN` + `/setup-recovery`; no local CLI.)
+- [x] Add liveness/readiness distinction.
+- [x] Test encryption, setup lockout, password verification, sessions, CSRF, and migrations.
+- [ ] Prove user/admin data survives application restart and redeploy. (Requires a real remote Enzonic database; local temp-DB restart persistence is tested, redeploy survival is NOT proven.)
+
+Exit: one Enzonic Server Mode instance starts on the assigned port; remote DB is authoritative; first admin can be safely created; secrets are handled correctly; data survives redeploy; no VPS-only dependency exists. — Exit NOT yet met: the Enzonic runtime, port variable, and remote-DB survival parts are unverified.
 
 ## Phase 2 — Approved proxy data-plane integration
 
@@ -104,9 +106,11 @@ Tasks:
 
 Exit: actions are authenticated, CSRF-protected, validated, audited; no secrets leak; keyboard/narrow-screen access works; backup and restore are proven against the selected database.
 
-## Phase 6 — Cloudflare Worker connector (optional)
+## Phase 6 — Cloudflare Worker connector — DEFERRED (not approved v1 work)
 
-Tasks:
+DEFERRED 7 Dec 2026 (see docs/DECISIONS.md D-29). The Cloudflare Worker connector is optional future scope only. It is NOT part of the active v1 roadmap, and no agent should treat the tasks below as work to do. They are retained here only as a record of the deferred design. The Worker boundary note in docs/ARCHITECTURE.md §11 is deferred-only.
+
+Deferred tasks (do not implement without a separate product-spec change and explicit owner approval):
 - [ ] Confirm minimum current Cloudflare API permissions.
 - [ ] Add encrypted token storage/account connection.
 - [ ] Add fixed Worker source and path allowlist.
@@ -116,7 +120,7 @@ Tasks:
 - [ ] Deny admin/setup/API/portal/sub paths.
 - [ ] Add automated Worker route, deny-list, and API error-path tests.
 
-Exit: test Worker deploy/update/disable/delete works; token never leaks; only approved proxy paths forward; origin records stats; no unrelated account resources change; no host restriction is bypassed.
+Deferred exit: test Worker deploy/update/disable/delete works; token never leaks; only approved proxy paths forward; origin records stats; no unrelated account resources change; no host restriction is bypassed.
 
 ## Phase 7 — User-led end-to-end validation and release hardening
 
