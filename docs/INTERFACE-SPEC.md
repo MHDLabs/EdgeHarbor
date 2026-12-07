@@ -182,8 +182,8 @@ Filter by event category only if needed by actual volume. No request-body viewer
 ### 2.10 Backup and restore
 
 Actions:
-- Create backup: produces an encrypted export of the durable records held in the selected remote database, plus a version manifest, for download. (Not an "encrypted SQLite backup": production data does not live in a local SQLite file. The exact export format is defined when this feature is implemented in Phase 5.)
-- Restore backup: accepts an encrypted backup upload, requires explicit confirmation, validates the backup and encryption key, and follows the documented safe restore sequence against the remote database.
+- Create backup: produces an encrypted export of the durable records held in the selected remote database, plus a version manifest, for download. (Not an "encrypted SQLite backup": production data does not live in a local SQLite file.) The implemented format is defined in docs/DECISIONS.md D-44: an `ehbk1` AES-256-GCM envelope under a purpose-derived key from `APP_ENCRYPTION_KEY`, containing `{format: "edgeharbor-backup", version: 1, data: {subscribers, subscriber_usage, endpoints, audit_events, accounting_state}}`. No passphrase is used.
+- Restore backup: accepts an encrypted backup upload, requires explicit confirmation, validates the backup and encryption key, and follows the documented safe restore sequence against the remote database. Restore replaces subscriber/endpoint/usage/audit data in one transaction after validation; administrator credentials are never restored. The admin should download a fresh backup before restoring.
 - Backup encryption uses a purpose-derived key from `APP_ENCRYPTION_KEY`; the key is not stored inside the backup.
 - No remote/cloud storage target in v1.
 - Never overwrite the active DB before validating the backup and encryption key.
@@ -215,8 +215,10 @@ Read-only content:
 - Upload/download/total used.
 - Remaining quota or Unlimited.
 - Expiry or No expiry.
-- QR code for the subscription URL.
+- QR code per VLESS URI (one code per single `vless://` URI; the subscription URL itself is shown as copyable text, not as a QR code — see docs/DECISIONS.md D-45/D-46).
 - Supported profile outputs with copy buttons.
+
+Subscription route shapes (implemented, D-46): `GET /sub/:token` returns the Base64 subscription; `/sub/:token/links`, `/sub/:token/clash`, and `/sub/:token/singbox` return the plain URIs, Mihomo YAML, and sing-box JSON respectively. Tokens appear in the path only, never in a query string. No `profile-update-interval` header is emitted.
 
 The portal has no form that changes account, quota, expiry, UUID, server, endpoints, or settings. The bearer token grants read-only access to that subscriber alone.
 

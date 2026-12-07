@@ -41,19 +41,25 @@ The Enzonic public ingress is a trusted TLS termination boundary only to the ext
 
 ## Subscriber secrets
 
-- UUIDs generated using cryptographic randomness and encrypted at rest using AES-256-GCM.
-- Subscription token is independent of UUID, at least 256 bits entropy, and only its hash is stored.
+- UUIDs generated using cryptographic randomness and encrypted at rest using AES-256-GCM (single `eh1:nonce:tag:data` string from the Phase 1 helper; the plaintext UUID is decrypted only in memory to build Xray configs and subscription profiles).
+- Subscription token is independent of UUID, at least 256 bits entropy, and only its SHA-256 hash is stored. The plaintext token is shown exactly once (creation/rotation response) and is never stored, logged, or recoverable afterwards; rotation replaces the hash in the same transaction as its audit event and invalidates old links immediately.
+- Subscriber state is derived on every request (archived > disabled > expired > quota-exceeded > active) from the DB row plus current accumulated usage; subscription/portal responses never cache credential decisions.
+- Session CSRF tokens for the admin UI are derived per session (HMAC over the stored session token hash, purpose `csrf-session`, keyed from `APP_ENCRYPTION_KEY`); verification compares the stored SHA-256 hash. The derived token is recomputable on authenticated GETs without storing plaintext or writing to the DB, and dies with the session.
 - Portal/subscription URLs are bearer secrets.
 - Use no-store and strict referrer policy.
-- Never log tokens, UUIDs, passwords, cookies, full credential URLs, database credentials, or provider tokens.
+- Never log tokens, UUIDs, passwords, cookies, full credential URLs, database credentials, or provider tokens. Audit summaries reference subscribers by numeric id only and contain no secrets.
 - Token rotation immediately invalidates old links.
-- Never expose the data-plane user list or UUIDs in public APIs.
+- Never expose the data-plane user list or UUIDs in public APIs. The admin list/detail pages never render UUIDs or tokens; the audit page is redacted by construction.
 
 ## Encryption key
 
 APP_ENCRYPTION_KEY is a 32-byte base64 key supplied through Enzonic environment variables and stored separately from the managed database. Never commit, print, expose, or include it in diagnostics. If encrypted records exist and the key is missing/invalid, fail closed; never silently create a replacement. Key rotation requires a documented transactional decrypt/re-encrypt migration. Backups remain sensitive. A backup encryption key is derived using a purpose-specific key derivation mechanism; the root key is never embedded in a backup. A missing or mismatched key fails restore before active data is changed.
 
 Database credentials are secrets, not configuration defaults. Use TLS to Enzonic Databases and the exact connection method provided for the selected engine. Never include a connection URL in logs or diagnostics.
+
+## Backups
+
+Backup files are AES-256-GCM encrypted exports of the durable records (subscribers, usage, endpoints, audit events, poll health) under a purpose-derived key from `APP_ENCRYPTION_KEY` (purpose `backup-v1`); the root key is never embedded in a backup (see docs/DECISIONS.md D-44 for the `ehbk1` envelope). UUIDs remain in encrypted form and tokens remain as hashes inside the backup. Restore decrypts and validates format, shape, and UUID decryptability before changing any active data, then replaces the five record tables in one transaction; administrator, session, rate-limit, and `xray_state` rows are never restored. A tampered file or a key mismatch fails restore with the database unchanged. No backup passphrase is used: the spec requires only the purpose-derived key. Backups remain sensitive — treat a backup file like the database itself.
 
 ## Data-plane and process isolation
 
@@ -83,11 +89,13 @@ Database credentials are secrets, not configuration defaults. Use TLS to Enzonic
 
 Endpoint records are published into client profiles; they are not arbitrary URLs fetched by the server.
 - Accept hostname/IP only: no URL scheme, path, query, fragment, credentials, or whitespace.
-- Public port and hostname must match the verified Enzonic ingress configuration.
-- Require TLS server name; do not disable certificate validation.
+- Public port and hostname must match the verified Enzonic ingress configuration. In v1 the port is fixed to 443.
+- Require TLS server name; do not disable certificate validation. `sni` defaults to the hostname when TLS is on (explicitly required when the host is an IP); `host_header` defaults to the host.
+- Localhost, `.local`/`.localhost` names, and loopback/private/link-local/unspecified addresses are rejected: a published endpoint must be a public ingress address.
 - Do not probe a user-provided endpoint.
 - Do not fetch arbitrary catalog URLs.
 - Endpoint fields cannot alter internal listener or API bind addresses.
+- Duplicate names and duplicate (host, port) pairs are rejected.
 
 ## Cloudflare connector
 

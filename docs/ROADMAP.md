@@ -70,43 +70,52 @@ Exit: only the approved official proxy core carries bidirectional traffic throug
 
 ## Phase 3 — Subscriber lifecycle and traffic
 
-Tasks:
-- [ ] Add subscriber CRUD and state precedence.
-- [ ] Generate/encrypt UUIDs and generate/hash independent subscription tokens.
-- [ ] Synchronize users through the documented local Xray API if Phase 2 passed.
-- [ ] Query StatsService and persist deltas transactionally.
-- [ ] Enforce disable, expiry, quota-exceeded, token rotation, UUID rotation, and archive.
-- [ ] Test counter resets, missing counters, restarts, duplicate actions, database failures, and API failures.
+Status: implemented and locally tested 7 Dec 2026 (see docs/DECISIONS.md §7.5); Enzonic/client parts remain open below.
 
-Exit: remote DB is authoritative after restart/redeploy; disabled/expired/quota-exceeded/archived users cannot start new sessions; usage survives normal restarts; stats errors do not clear usage or reactivate users; quota caveat is visible.
+Tasks:
+- [x] Add subscriber CRUD and state precedence.
+- [x] Generate/encrypt UUIDs and generate/hash independent subscription tokens.
+- [x] Synchronize users through the documented local Xray API if Phase 2 passed. (Full active-set rebuild via `applyConfig`; local proof with the real binary.)
+- [x] Query StatsService and persist deltas transactionally.
+- [x] Enforce disable, expiry, quota-exceeded, token rotation, UUID rotation, and archive.
+- [x] Test counter resets, missing counters, restarts, duplicate actions, database failures, and API failures.
+- [ ] Prove the same behavior against the real Enzonic host (remote DB, real ingress, real restart/redeploy).
+
+Exit: remote DB is authoritative after restart/redeploy; disabled/expired/quota-exceeded/archived users cannot start new sessions; usage survives normal restarts; stats errors do not clear usage or reactivate users; quota caveat is visible. — Exit NOT yet met: the Enzonic runtime/remote-DB parts are unverified (local proof only).
 
 ## Phase 4 — Subscription engine and subscriber portal
 
-Tasks:
-- [ ] Add token-protected subscription endpoints.
-- [ ] Generate VLESS URI/Base64.
-- [ ] Generate sing-box WebSocket-only JSON.
-- [ ] Generate Mihomo WebSocket YAML.
-- [ ] Add Mihomo XHTTP output only after Phase 2 proves XHTTP.
-- [ ] Filter by enabled endpoint and supported transport.
-- [ ] Add read-only portal, usage/expiry, copy actions, QR.
-- [ ] Add output snapshot tests and pinned-client import/traffic tests.
+Status: implemented and locally tested 7 Dec 2026 (see docs/DECISIONS.md §7.5); client import/traffic tests remain owner-led.
 
-Exit: every output imports into the claimed client; disabled/expired/revoked users get no active profile; token rotation invalidates old links; output is not cacheable.
+Tasks:
+- [x] Add token-protected subscription endpoints.
+- [x] Generate VLESS URI/Base64.
+- [x] Generate sing-box WebSocket-only JSON.
+- [x] Generate Mihomo WebSocket YAML.
+- [x] Add Mihomo XHTTP output only after Phase 2 proves XHTTP. (Local proof only; XHTTP output follows the Mihomo >=1.19.22 documented shape.)
+- [x] Filter by enabled endpoint and supported transport.
+- [x] Add read-only portal, usage/expiry, copy actions, QR.
+- [x] Add output snapshot tests and pinned-client import/traffic tests. (Output shape tests pass; pinned-client import/traffic tests are NOT done — owner-led, see docs/COMPATIBILITY.md.)
+- [ ] Prove every output imports into a real client and carries traffic (owner-led, E2E-11).
+
+Exit: every output imports into the claimed client; disabled/expired/revoked users get no active profile; token rotation invalidates old links; output is not cacheable. — Exit NOT yet met: no real client has imported any output.
 
 ## Phase 5 — Admin UI and operations
 
-Tasks:
-- [ ] Dashboard.
-- [ ] Subscriber list/detail/edit/disable/rotate/reset/archive flows.
-- [ ] Endpoint list and validation.
-- [ ] App and data-plane status/error visibility.
-- [ ] Recent audit events and redacted operational logs.
-- [ ] Encrypted export and validated restore for the selected managed database.
-- [ ] Accessible responsive styling and self-hosted assets.
-- [ ] Recovery procedure that does not require assumed SSH/root access.
+Status: implemented and locally tested 7 Dec 2026 (see docs/DECISIONS.md §7.5); backup/restore against a real remote database remains owner-led.
 
-Exit: actions are authenticated, CSRF-protected, validated, audited; no secrets leak; keyboard/narrow-screen access works; backup and restore are proven against the selected database.
+Tasks:
+- [x] Dashboard.
+- [x] Subscriber list/detail/edit/disable/rotate/reset/archive flows.
+- [x] Endpoint list and validation.
+- [x] App and data-plane status/error visibility.
+- [x] Recent audit events and redacted operational logs.
+- [x] Encrypted export and validated restore for the selected managed database. (Format + validation + transactions proven locally against temp file DBs; NOT proven against a real remote Enzonic database.)
+- [x] Accessible responsive styling and self-hosted assets.
+- [x] Recovery procedure that does not require assumed SSH/root access. (Phase 1 env-var recovery; Phase 5 adds authenticated password change.)
+- [ ] Prove backup/restore against the selected remote database and after redeploy (owner-led, E2E-12).
+
+Exit: actions are authenticated, CSRF-protected, validated, audited; no secrets leak; keyboard/narrow-screen access works; backup and restore are proven against the selected database. — Exit NOT yet met: the remote-database proof is unverified.
 
 ## Phase 6 — Cloudflare Worker connector — DEFERRED (not approved v1 work)
 

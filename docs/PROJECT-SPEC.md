@@ -96,7 +96,7 @@ Expiry is evaluated in UTC. Manual disable takes precedence over expiry/quota re
 - sing-box JSON: WebSocket only. Current documented sing-box V2Ray transports do not include XHTTP.
 - Mihomo YAML: WebSocket first; XHTTP only after host streaming and exact-version tests.
 - v2rayN compatibility depends on selected core; test exact core/client versions.
-- No client is supported by a marketing claim alone. Each supported pair needs a successful profile import and real bidirectional traffic test.
+- No client is supported by a marketing claim alone. Each supported pair needs a successful profile import and real bidirectional traffic test. The current matrix, with evidence and unknowns, is docs/COMPATIBILITY.md; sing-box + XHTTP is Unsupported by upstream documentation, and Mihomo XHTTP requires >= 1.19.22.
 
 ## Endpoints
 

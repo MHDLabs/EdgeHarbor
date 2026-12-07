@@ -178,6 +178,8 @@ If Xray child-process support is proven and approved, Node may supervise exactly
 
 Phase 2 local behavior (not an Enzonic claim): the manager does not auto-start and does not restore last-known-good on boot — Phase 3 owns applying a validated client set once subscriber records exist. The DB table `xray_state` holds the last-known-good config; the config file on disk is a cache only. Shutdown sends SIGTERM, waits bounded (5 s), then SIGKILL.
 
+Phase 3 rebuild policy (D-41, local proof only): `server.js` rebuilds the complete active set after listen (starting Xray only when ≥1 subscriber is active), on every lifecycle change, and on poll state-flips; rebuilds are serialized and failures are recorded as config-stale without rolling back the committed DB change.
+
 The app must be restart/redeploy safe because Enzonic deployments are immutable and can be rolled back. Durable application state belongs in the remote managed database, not the deployment bundle or assumed local disk.
 
 ## 13. Failure behavior

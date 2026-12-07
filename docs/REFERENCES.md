@@ -108,7 +108,7 @@ Phase 2 local empirical findings (7 Dec 2026, pinned binary v26.11.9, loopback p
 - https://wiki.metacubex.one/en/config/proxies/transport/
 - https://github.com/2dust/v2rayN
 
-At the review date, sing-box's documented V2Ray transports list HTTP, WebSocket, QUIC, gRPC, and HTTPUpgrade, but not XHTTP. Mihomo documents XHTTP for VLESS and describes ALPN/mode behavior. v2rayN can use different cores, so record the actual core selected. Client support also depends on Enzonic ingress compatibility and requires real end-to-end traffic tests.
+At the review date, sing-box's documented V2Ray transports list HTTP, WebSocket, QUIC, gRPC, and HTTPUpgrade, but not XHTTP. Mihomo documents XHTTP for VLESS and describes ALPN/mode behavior. v2rayN can use different cores, so record the actual core selected. Client support also depends on Enzonic ingress compatibility and requires real end-to-end traffic tests. The maintained matrix is docs/COMPATIBILITY.md.
 
 ## 7. Cloudflare Workers
 
