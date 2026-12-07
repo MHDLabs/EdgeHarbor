@@ -6,6 +6,7 @@ const { loadConfig } = require('./src/config');
 const { createDatabase } = require('./src/db');
 const { applyMigrations } = require('./src/migrate');
 const { createApp } = require('./src/app');
+const { createXrayManager } = require('./src/xray-manager');
 const { log } = require('./src/logger');
 
 async function main() {
@@ -34,7 +35,22 @@ async function main() {
     process.exit(1);
   }
 
-  const { server, close } = createApp({ config, db, migrationsApplied });
+  // Phase 2: the Xray manager exists so status is evidence-based, but it
+  // does NOT auto-start: no subscriber records exist yet (Phase 3), so
+  // there is no validated client set to serve. Starting Xray happens only
+  // through an explicit applyConfig call. A manager that cannot be created
+  // must never prevent the control plane from starting.
+  let xrayManager = null;
+  try {
+    xrayManager = createXrayManager({ db, config });
+  } catch (err) {
+    log('error', 'xray manager unavailable; control plane continues without a data plane', { error: err.message });
+  }
+  const dataPlane = xrayManager
+    ? { getStatus: () => xrayManager.getStatus(), stop: () => xrayManager.stop() }
+    : undefined;
+
+  const { server, close } = createApp({ config, db, migrationsApplied, dataPlane });
   let closing = false;
   async function shutdown(signal) {
     if (closing) return;
