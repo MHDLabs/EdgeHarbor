@@ -61,7 +61,16 @@ Enzonic Node.js Hosting and Enzonic Deploy are separate products. Their storage,
 
 The Node documentation reviewed for this plan labels its built-in SQLite API as Release Candidate. For v1, use a maintained SQLite driver supported by the minimum Node LTS instead of making a release-candidate API a production requirement. Recheck status before implementation.
 
-## 7. Inherited source and licenses
+## 7. Node.js runtime and SQLite driver
+
+- https://github.com/nodejs/Release
+- https://nodejs.org/en/about/previous-releases
+- https://github.com/WiseLibs/better-sqlite3
+- https://www.npmjs.com/package/better-sqlite3
+
+The release schedule checked on 2026-12-07 lists Node.js 26.x as Active LTS and Node.js 24.x as Maintenance LTS. better-sqlite3 13.2.0 declares Node.js >=22 and depends on node-addon-api. EdgeHarbor uses Node 26 as the primary target, Node 24 as the minimum compatibility line, and pins better-sqlite3 13.2.0 in the lockfile. Recheck release and package status when updating the runtime.
+
+## 8. Inherited source and licenses
 
 - https://github.com/byJoey/cfnew-node
 - https://github.com/byJoey/cfnew-panel
@@ -69,12 +78,12 @@ The Node documentation reviewed for this plan labels its built-in SQLite API as 
 
 The inherited CFnew source license is preserved separately at LICENSES/CFNEW-SOURCE-LICENSE.txt. EdgeHarbor-authored contributions use GPL-3.0-only; the root LICENSE does not relicense inherited material. AI rewrite, refactor, language conversion, or renaming does not remove obligations attached to inherited source. See NOTICE.md.
 
-## 8. UI reference boundary
+## 9. UI reference boundary
 
 - https://github.com/Itskillmaster/WhitePanel-UI
 
 Use only general visual and usability inspiration. Its repository license prohibits modifications and derivative works. Do not copy its HTML, CSS, JS, assets, fonts, or branded elements; build an independent interface.
 
-## 9. Research limitations
+## 10. Research limitations
 
 Hosting plans, client compatibility, API scopes, Xray settings, and runtime support can change. This file records sources checked on 2026-12-07. The project owner must validate the exact selected host and pinned software versions during final Phase 7 acceptance. Documentation is not a substitute for bidirectional traffic tests.
