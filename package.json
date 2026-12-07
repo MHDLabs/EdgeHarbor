@@ -1,20 +1,18 @@
 {
-  "name": "edgeharbor",
-  "version": "0.1.0",
-  "private": true,
-  "description": "A self-hosted VLESS gateway control plane backed by official Xray-core.",
-  "main": "server.js",
-  "type": "commonjs",
-  "engines": {
-    "node": ">=24"
+  "dependencies": {
+    "@libsql/client": "0.18.0"
   },
+  "description": "A self-hosted VLESS gateway control plane backed by official Xray-core.",
+  "engines": {
+    "node": "24.x"
+  },
+  "main": "server.js",
+  "name": "edgeharbor",
+  "private": true,
   "scripts": {
     "start": "node server.js",
-    "test": "node --test",
-    "admin:reset-password": "node scripts/reset-admin-password.js"
+    "test": "node --test"
   },
-  "dependencies": {
-    "better-sqlite3": "13.2.0",
-    "ws": "^8.18.0"
-  }
+  "type": "commonjs",
+  "version": "0.1.0"
 }
