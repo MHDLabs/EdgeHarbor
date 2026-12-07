@@ -56,6 +56,11 @@ function createXrayManager({
   stopTimeoutMs = 5000,
   readyTimeoutMs = 5000,
   testTimeoutMs = 10000,
+  // Loopback ports for the generated config. Defaults are the standard
+  // loopback ports; callers that allocated their own ports (tests) pass
+  // them here so the FIRST applyConfig — and getStatus before it — use
+  // the intended ports instead of the defaults.
+  ports,
   // TEST ONLY: allow loopback targets in generated configs (see
   // xray-config.js). Never set from server.js or any env var.
   allowLoopbackForTests = false,
@@ -74,7 +79,9 @@ function createXrayManager({
   let binaryPath = null;
   let binaryVersion = null;
   let currentConfigJson = null;
-  let currentPorts = { wsPort: DEFAULT_WS_PORT, xhttpPort: DEFAULT_XHTTP_PORT, apiPort: DEFAULT_API_PORT };
+  let currentPorts = ports && Number.isInteger(ports.wsPort) && Number.isInteger(ports.xhttpPort) && Number.isInteger(ports.apiPort)
+    ? { wsPort: ports.wsPort, xhttpPort: ports.xhttpPort, apiPort: ports.apiPort }
+    : { wsPort: DEFAULT_WS_PORT, xhttpPort: DEFAULT_XHTTP_PORT, apiPort: DEFAULT_API_PORT };
   let currentTransports = [...defaultTransports];
   let restarts = 0;
   let lastAppliedAt = null;
@@ -358,7 +365,16 @@ function createXrayManager({
       let configJson;
       let parsed;
       try {
-        parsed = buildXrayConfig({ ...input, testOnlyAllowLoopback: allowLoopbackForTests });
+        // Ports not named by the caller keep the manager's current
+        // (constructor-supplied or last-applied) ports, so the first
+        // apply uses the intended ports instead of silently rebinding.
+        const withPorts = {
+          ...input,
+          wsPort: input.wsPort ?? currentPorts.wsPort,
+          xhttpPort: input.xhttpPort ?? currentPorts.xhttpPort,
+          apiPort: input.apiPort ?? currentPorts.apiPort,
+        };
+        parsed = buildXrayConfig({ ...withPorts, testOnlyAllowLoopback: allowLoopbackForTests });
         configJson = JSON.stringify(parsed);
       } catch (err) {
         return { ok: false, error: 'invalid-input', reason: err.message };
@@ -430,6 +446,13 @@ function createXrayManager({
     applyConfig,
     stop,
     readLastGood,
+    // On-demand stats for the Phase 3 usage poller. Returns ok:false
+    // when no binary has been resolved; the poller checks getStatus
+    // first and never calls this while Xray is not running.
+    async queryStats() {
+      if (!binaryPath) return { ok: false, error: 'binary-unavailable', rawAt: Date.now() };
+      return queryStats({ binPath: binaryPath, apiPort: currentPorts.apiPort, timeoutMs: 3000 });
+    },
     // Test seam: config-test a raw JSON string without activating it.
     async testRawConfig(configJson) {
       const bin = await resolveBinary();

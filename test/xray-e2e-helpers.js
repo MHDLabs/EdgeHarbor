@@ -61,6 +61,7 @@ async function makeManager({ transports = ['ws', 'xhttp'], binPath = pinnedBinar
   const apiPort = await freePort();
   const manager = createXrayManager({
     db, config, binPath, binDir,
+    ports: { wsPort, xhttpPort, apiPort },
     restartDelays: [50, 100, 200],
     stopTimeoutMs: 2000,
     readyTimeoutMs: 5000,
