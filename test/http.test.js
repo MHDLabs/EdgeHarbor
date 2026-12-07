@@ -49,11 +49,15 @@ test('healthz is liveness only: 200 even when the DB is closed; readyz goes 503'
 test('unknown routes 404, /ws and /xhttp 404, wrong method 405, no server header leak', async () => {
   const app = await startTestApp();
   try {
-    for (const p of ['/', '/nope', '/admin', '/ws', '/xhttp', '/setup/', '/sub/abc']) {
+    for (const p of ['/', '/nope', '/ws', '/xhttp', '/setup/', '/sub/abc']) {
       const r = await app.request(p);
       assert.equal(r.status, 404, p);
       assert.equal(r.headers.get('server'), null);
     }
+    // /admin without a session redirects to /login instead of 404.
+    const admin = await app.request('/admin');
+    assert.equal(admin.status, 303);
+    assert.equal(admin.headers.get('location'), '/login');
     const m = await app.request('/logout');
     assert.equal(m.status, 405);
     assert.match(m.headers.get('allow'), /POST/);

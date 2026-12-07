@@ -81,6 +81,15 @@ test('SETUP_TOKEN and RECOVERY_TOKEN below minimum length are rejected', () => {
   assert.equal(loadConfig(base({ SETUP_TOKEN: 'a'.repeat(16) })).setupToken, 'a'.repeat(16));
 });
 
+test('STATS_POLL_INTERVAL_MS: default 10s; 1s..300s accepted; other values fail fast by name', () => {
+  assert.equal(loadConfig(base({})).statsPollIntervalMs, 10000);
+  assert.equal(loadConfig(base({ STATS_POLL_INTERVAL_MS: '1000' })).statsPollIntervalMs, 1000);
+  assert.equal(loadConfig(base({ STATS_POLL_INTERVAL_MS: '300000' })).statsPollIntervalMs, 300000);
+  assert.throws(() => loadConfig(base({ STATS_POLL_INTERVAL_MS: '999' })), /STATS_POLL_INTERVAL_MS/);
+  assert.throws(() => loadConfig(base({ STATS_POLL_INTERVAL_MS: '300001' })), /STATS_POLL_INTERVAL_MS/);
+  assert.throws(() => loadConfig(base({ STATS_POLL_INTERVAL_MS: 'abc' })), /STATS_POLL_INTERVAL_MS/);
+});
+
 test('Xray settings: defaults enabled with both transports; invalid values fail fast by name', () => {
   const d = loadConfig(base({}));
   assert.equal(d.xrayEnabled, true);

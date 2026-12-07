@@ -17,16 +17,16 @@ test('fresh DB migrates, re-run is a no-op', async () => {
   const { dir, db } = tempDb();
   try {
     const first = await applyMigrations(db);
-    assert.deepEqual(first, [1, 2]);
+    assert.deepEqual(first, [1, 2, 3]);
     const tables = await db.execute("SELECT name FROM sqlite_master WHERE type='table' ORDER BY name");
     const names = tables.rows.map((r) => r.name);
-    for (const t of ['administrator', 'admin_sessions', 'auth_rate_limits', 'schema_migrations', 'xray_state']) {
+    for (const t of ['administrator', 'admin_sessions', 'auth_rate_limits', 'schema_migrations', 'xray_state', 'subscribers', 'subscriber_usage', 'endpoints', 'audit_events', 'accounting_state']) {
       assert.ok(names.includes(t), `missing table ${t}`);
     }
     const second = await applyMigrations(db);
     assert.deepEqual(second, []);
     const versions = await db.execute('SELECT version FROM schema_migrations');
-    assert.deepEqual(versions.rows.map((r) => r.version), [1, 2]);
+    assert.deepEqual(versions.rows.map((r) => r.version), [1, 2, 3]);
   } finally {
     db.close();
     fs.rmSync(dir, { recursive: true, force: true });
