@@ -33,7 +33,7 @@ Tasks:
 - [ ] Add VLESS WS and XHTTP inbounds.
 - [ ] Add DNS-only UDP policy.
 - [ ] Add separate HTTP streaming and WebSocket ingress paths.
-- [ ] Add real client integration tests with exact versions.
+- [ ] Add focused automated tests for ingress routing, streaming cancellation, backpressure, and malformed upgrades; defer live client traffic tests to Phase 7.
 
 Exit: Node does not parse VLESS or dial client-selected TCP destinations; both transports carry bidirectional traffic; invalid config does not replace last good config; Xray API is not public.
 
@@ -58,7 +58,7 @@ Tasks:
 - [ ] Generate Mihomo WS and XHTTP YAML.
 - [ ] Filter by enabled endpoint and supported transport.
 - [ ] Add read-only portal, usage/expiry, copy actions, QR.
-- [ ] Add output snapshot tests and pinned-client import tests.
+- [ ] Add output snapshot tests; defer pinned-client import and traffic tests to Phase 7.
 
 Exit: every output imports into the claimed client; sing-box never gets XHTTP; disabled/expired/revoked users get no active profile; token rotation invalidates old links; output is not cacheable.
 
@@ -85,7 +85,7 @@ Tasks:
 - [ ] Set origin credential as Worker secret.
 - [ ] Add deployment status/errors.
 - [ ] Deny admin/setup/API/portal/sub paths.
-- [ ] Test real client traffic through Worker to origin.
+- [ ] Add automated Worker route, deny-list, and API error-path tests; defer real client traffic through Worker to Phase 7.
 
 Exit: test Worker deploy/update/disable/delete works; token never leaks; only proxy paths forward; origin records stats; no unrelated account resources change.
 
