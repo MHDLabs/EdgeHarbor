@@ -1,10 +1,10 @@
 # EdgeHarbor
 
-**Status: implementation in progress. Not production-ready.**
+**Status: planning and specification review. No implementation phase has started.**
 
 EdgeHarbor is a self-hosted, single-node VLESS gateway and subscription manager. Node.js owns the control plane and web interface. Official Xray-core owns proxy traffic. The first supported transports are VLESS over XHTTP and VLESS over WebSocket, with TLS supplied by trusted deployment ingress.
 
-The inherited CFnew prototype is archived under `legacy/` and is not the active application. The new EdgeHarbor entry point is being implemented around the approved Node.js control plane and official Xray data plane. Real deployment and client traffic validation are reserved for the final user-led acceptance stage.
+The inherited CFnew prototype remains at its original source paths and is not the approved future data plane. No replacement application or implementation phase has started. Real deployment and client traffic validation are reserved for the final user-led acceptance stage.
 
 فارسی: [README-fa.md](README-fa.md)
 
