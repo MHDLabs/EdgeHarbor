@@ -1,0 +1,80 @@
+# Security Policy and Threat Model
+
+Status: required v1 baseline. Last reviewed 2026-12-07.
+
+Security is a product requirement. Do not trade it away to reduce code size or simplify setup.
+
+## Assets
+Administrator password/sessions; subscriber UUIDs and subscription tokens; Cloudflare API tokens; SQLite and backups; generated Xray config; Xray local API; subscriber usage/expiry records; gateway availability and integrity.
+
+## Trust boundaries
+Treat all public requests, paths, bodies, headers, cookies, upgrade requests, bearer URLs, browser requests, endpoint form values, Xray/API responses, Cloudflare responses, hosting platform behavior, and downloaded release artifacts as untrusted.
+
+## Administrator authentication
+- No default password.
+- First setup only when no admin exists; require one-time SETUP_TOKEN and invalidate after setup.
+- Password hashes use scrypt or another maintained password KDF with a unique random salt and suitable work factor.
+- Never plain SHA-256, fixed salt, plaintext, or reversible password encryption.
+- Session tokens are cryptographically random; store only hashes.
+- Cookies: HttpOnly, Secure behind HTTPS, SameSite=Strict.
+- State-changing requests require CSRF protection.
+- Rate-limit sign-in and setup attempts.
+- No unauthenticated password reset route.
+
+## Subscriber secrets
+- UUIDs generated using cryptographic randomness and encrypted at rest using AES-256-GCM.
+- Subscription token is independent of UUID, at least 256 bits entropy, and only its hash is stored.
+- Portal/subscription URLs are bearer secrets.
+- Use no-store and strict referrer policy.
+- Never log tokens, UUIDs, passwords, cookies, full credential URLs, or provider tokens.
+- Token rotation immediately invalidates old links.
+- Never expose the Xray user list or UUIDs in public APIs.
+
+## Encryption key
+APP_ENCRYPTION_KEY is a 32-byte base64 key supplied outside the repository and SQLite. Never commit, print, expose, or include it in diagnostics. If encrypted records exist and the key is missing/invalid, fail closed; never silently create a replacement. Key rotation requires a documented transactional decrypt/re-encrypt migration. Backups remain sensitive.
+
+## Xray and process isolation
+- Xray listeners and gRPC API bind to loopback only.
+- Never publish the API port or let the browser call it.
+- Official pinned Xray release only; verify SHA-256 before execution.
+- Child processes use fixed executable paths and argument arrays. No shell command assembled from user input.
+- Restrict ownership/permissions of binary, config, DB, and runtime directories.
+- Keep last known-good config if candidate validation fails.
+- No raw Xray JSON or arbitrary Xray command interface.
+
+## HTTP and browser security
+- PUBLIC_BASE_URL is the canonical public origin.
+- Never derive subscription URLs from Host, Forwarded, X-Forwarded-Host, or other request-controlled headers.
+- Trust proxy headers only from an explicitly trusted ingress; this does not change canonical origin.
+- Use parameterized SQL.
+- Validate types, sizes, ranges, UUIDs, timestamps, hostnames, ports, and request paths at trust boundaries.
+- Escape user-controlled labels when rendered as HTML.
+- Set restrictive Content-Security-Policy, X-Content-Type-Options, Referrer-Policy, and frame restrictions.
+- No wildcard CORS, secrets in query strings, stack traces or internal paths in public errors.
+- Unknown routes return 404.
+
+## Endpoint validation and SSRF
+Endpoint records are published into client profiles; they are not arbitrary URLs fetched by the server.
+- Accept hostname/IP only: no URL scheme, path, query, fragment, credentials, or whitespace.
+- Port 443 only in v1.
+- Require TLS server name; do not disable certificate validation.
+- Do not probe a user-provided endpoint.
+- Do not fetch arbitrary catalog URLs.
+- Endpoint fields cannot alter internal listener or API bind addresses.
+
+## Cloudflare connector
+- Request least-privilege permission for one Worker script and its secrets.
+- Encrypt token at rest, mask after save, never reveal it again.
+- Fixed reviewed Worker source only; no arbitrary script upload.
+- Worker forwards only approved proxy paths and denies admin/setup/API/portal/subscription paths.
+- No DNS, zone, firewall, or unrelated Worker changes.
+- Never use it to bypass provider idle, quota, suspension, or acceptable-use rules.
+
+## Privacy and logs
+No analytics, telemetry, tracking pixels, remote fonts, or browsing-history collection. Log only operational/security events with secrets redacted. Audit create/disable/rotate/reset/endpoint/provider/backup operations without storing secret values.
+
+## Availability and abuse limits
+Single instance; no high-availability claim. Bound request, early-data, and DNS packet sizes. Avoid unbounded buffers. Close malformed/abusive streams. Xray restart backoff is bounded. Public health endpoint reveals no internal diagnostics and does not prove proxy functionality.
+
+## Release blockers
+Stop release for public Xray API; default/plaintext admin credentials; unencrypted UUID/provider token; plaintext subscription token; Host-header-controlled public origin; unbounded buffers; shell injection; missing trust-boundary validation; unverified binary; stats failure resetting usage/unblocking users; Worker forwarding admin/API/portal; non-persistent production DB.

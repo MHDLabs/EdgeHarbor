@@ -1,71 +1,57 @@
-# cfnew-node
+# CFNew Node
 
-一个 Node 进程，只依赖 `ws`，跑 VLESS + WS。订阅格式和优选地址跟 CFnew 面板一个路子，变量名也一样。
+**Status: specification-first planning. Not production-ready.**
 
-我是在 Enzonic Deploy 的免费档上搭的。平台给 HTTPS 和 `<项目名>.enzonic.dev` 域名，前面就是 Cloudflare，所以优选 IP 直接能用。
+CFNew Node is being redesigned as a self-hosted, single-node VLESS gateway and subscription manager. Node.js owns the control plane and web interface. Official Xray-core owns proxy traffic. The first supported transports are VLESS over XHTTP and VLESS over WebSocket, with TLS supplied by trusted deployment ingress.
 
-## 部署
+The current repository is a small legacy VLESS-over-WebSocket prototype. Its custom Node.js VLESS data plane is not the target architecture. No implementation phase should begin until the Phase 0 technical gates pass.
 
-1. 把仓库打成 zip，或者整个文件夹拖进 New project 的 Upload 页。平台会认出 Node.js Server，启动命令是 `node server.js`。
-2. 环境变量加一个 `u`，值是你的 UUID，在终端执行 `uuidgen` 就能生成一个。
-3. 起个项目名，部署。
+## Product boundaries
 
-别的平台只要能跑 `npm start`、给 HTTPS 域名、支持 WebSocket，做法一样。端口读平台注入的 `PORT`，没有就用 3000。
+- One deployment, one host, one administrator, multiple subscribers.
+- VLESS only. XHTTP and WebSocket only. UDP DNS on port 53 only; other UDP is out of scope.
+- Xray-core is the only proxy data plane. Node.js does not implement VLESS, XHTTP, or TCP tunnelling.
+- SQLite on persistent storage.
+- Mihomo can receive XHTTP and WebSocket profiles. sing-box receives WebSocket profiles only; its documented V2Ray transports do not currently list XHTTP.
+- Cloudflare Worker is a later optional HTTP/WebSocket forwarder. It is not an Xray server and does not replace the origin.
 
-## 订阅
+## Read the specification before changing code
 
-先用浏览器打开 `https://<域名>/<UUID>`，页面上会列出下面三条地址：
+| Document | Authority |
+|---|---|
+| [Agent rules](AGENTS.md) | Mandatory Ponytail workflow and repository constraints |
+| [Product specification](docs/PROJECT-SPEC.md) | Product scope, options, settings, and non-goals |
+| [Architecture](docs/ARCHITECTURE.md) | Runtime design, data flow, storage, Xray, and deployment |
+| [Security policy](docs/SECURITY.md) | Threat model and security requirements |
+| [Roadmap](docs/ROADMAP.md) | Phases, gates, and completion conditions |
+| [Acceptance criteria](docs/ACCEPTANCE.md) | Tests required before a feature or release |
+| [References](docs/REFERENCES.md) | Upstream technical documentation and license notes |
+| [Source attribution](NOTICE.md) | Inherited code and third-party notices |
 
-- `https://<域名>/<UUID>/sub`：base64，v2rayN、Shadowrocket 用
-- 后面加 `?target=clash`：Clash Verge、FlClash 这类 mihomo 客户端用，带「自动选择」分组
-- 后面加 `?target=singbox`：sing-box 用
+## Delivery plan
 
-节点路径是 `/?ed=2048`，开了 early data。
+1. **Phase 0 — prove the architecture:** validate Xray installation, both transports behind Node ingress, user statistics, persistence, and host constraints.
+2. **Phase 1 — foundation:** process lifecycle, SQLite schema and migrations, first-run setup, administrator authentication, security tests.
+3. **Phase 2 — Xray integration:** pinned official Xray binary, generated configuration, loopback API, process supervision, real traffic.
+4. **Phase 3 — subscriber lifecycle:** users, credentials, expiry, traffic accounting, quota, disable and revoke.
+5. **Phase 4 — subscriptions and portal:** client profiles, token-protected subscriptions, subscriber portal.
+6. **Phase 5 — administration UI:** dashboard, user management, endpoints, core status, logs, backup/restore.
+7. **Phase 6 — Cloudflare Worker connector:** deploy and manage a fixed, reviewed edge forwarder.
+8. **Phase 7 — release hardening:** restore tests, security review, client matrix, operational docs, release checklist.
 
-## 优选地址
+A phase is not complete because an endpoint returns HTTP 200 or a configuration file can be generated. Its acceptance criteria must pass.
 
-默认和 CFnew 面板一样，订阅里有三类地址：
+## Product identity
 
-- 原生地址，就是你的项目域名
-- 8 个直连优选域名
-- 微测网站上按移动、联通、电信分好的优选 IP，IPv4、IPv6 各 15 条，节点名是「移动-HKG-01」这种
+The repository name remains MHDLabs/cfnew-node. The final product brand has not been approved and must not be changed by an agent. The working description is **MHDLabs self-hosted VLESS gateway**.
 
-这份 IP 读的是 cfnew-panel 仓库 `preferred-data` 分支里的快照，最多 5 分钟读一次，读不到就用仓库里带的 `preferred-catalog.json`。同一份快照里还有 VPS789 网站的优选榜单，默认不用，要的话在 `yxURL` 里切。
+## License and source
 
-默认只出 TLS 节点，没写端口的地址走 443。
+This fork contains inherited CFnew code and data. Keep the existing LICENSE and attribution requirements. See [NOTICE.md](NOTICE.md). Automated rewriting does not erase inherited-source obligations.
 
-## 环境变量
+## Current limitations
 
-| 变量 | 作用 |
-| --- | --- |
-| `u` | 必填，你的 UUID。写成 `UUID` 也认 |
-| `yx` | 手填优选，逗号分隔，格式 `地址[:端口][#备注]`。填了就只用手填的 |
-| `yxURL` | 在线优选列表的地址，逗号分隔。写 `cfnew:ip=20&domain=10` 换成 VPS789 榜单，档位有 10、20、100 |
-| `epd` `epi` `egi` | 优选域名、优选 IP、在线优选列表三个开关，默认开，填 `no` 关 |
-| `ipv4` `ipv6` | 微测优选 IP 里要不要 IPv4、IPv6，默认都要 |
-| `ispMobile` `ispUnicom` `ispTelecom` | 微测优选 IP 里要不要移动、联通、电信，默认都要 |
-| `dkby` | 默认 `yes`。填 `no` 会多出 80 这类明文端口的节点 |
-| `yxby` | 填 `yes` 关掉优选，只留原生地址 |
-| `SUB_HOST` | 订阅里写的域名，默认从请求头里取 |
-| `WS_PATH` | WebSocket 路径，默认 `/` |
-
-别用 `HOST` 这个名字。Enzonic 会把它设成监听地址 `0.0.0.0`，自己加同名变量也盖不住。我第一次就是这样拿到一份全是 `0.0.0.0` 的订阅。
-
-## 测过什么
-
-2026-12-07 部署在 Enzonic Deploy 免费档上，从一台日本 VPS 用 sing-box 1.14.8 拉订阅，每个节点单独测 `generate_204`，39 个 TLS 节点全通。当时明文节点也开着，加上它们一共 78 个，也全通。
-
-出口是美国俄勒冈的 OVH，单线程下 50MB 大约 5MB/s。
-
-Clash 格式只用 mihomo 1.19.34 做过配置检查，没真跑流量。v2rayN、Shadowrocket 没测。
-
-## 已知限制
-
-- UDP 只转发 53 端口的 DNS，别的 UDP 不转发。
-- 2026 年 12 月部署时，Enzonic 免费档每月 150GB 流量。闲置多久会被停、冷启动要多久，还没测。
-- 2026 年 12 月看 Enzonic 的 [服务条款](https://enzonic.com/terms)，里面写着允许跑代理，但免费机器不许装哪吒探针，也不许把程序改个名字藏起来。
-- 换别的平台，先去看它的条款允不允许跑代理。
-
-## 许可
-
-优选和订阅部分移植自 [cfnew-panel](https://github.com/byJoey/cfnew-panel)，许可证跟它一样，见 [LICENSE](LICENSE)。
+- The current server.js implements a custom VLESS-over-WebSocket path and is not the approved future data plane.
+- There is no database, admin login, subscriber lifecycle, quota accounting, admin UI, subscriber portal, Xray process manager, or automated test suite.
+- Preferred-address logic is legacy behavior, not automatically part of the future product contract.
+- XHTTP ingress must pass the Phase 0 proof before full implementation.
