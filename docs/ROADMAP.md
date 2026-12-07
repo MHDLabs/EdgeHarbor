@@ -66,6 +66,8 @@ Tasks:
 
 Exit: only the approved official proxy core carries bidirectional traffic through Enzonic public ingress; unverified features are disabled or explicitly blocked; no custom protocol implementation is introduced as a workaround.
 
+> Phase 2 local-proof note (7 Dec 2026): the local items above (pin, checksum, config generation, validation/last-known-good, bounded lifecycle, loopback API, WS, XHTTP packet-up) were implemented and tested locally only — see docs/DECISIONS.md §7.4. The host items (Enzonic execution, ingress traffic, egress, DNS UDP, memory) remain OPEN and their checkboxes are deliberately left unticked. Phase 2 does not meet this exit; it is local proof awaiting owner deployment.
+
 ## Phase 3 — Subscriber lifecycle and traffic
 
 Tasks:

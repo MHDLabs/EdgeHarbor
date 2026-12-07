@@ -74,6 +74,8 @@ Before implementing Xray integration, verify all of the following against Enzoni
 
 If any requirement fails or remains unverified, stop and present the evidence to the project owner. Do not silently switch to a custom Node VLESS/TCP/UDP implementation or to a VPS deployment.
 
+> Phase 2 note (7 Dec 2026): the Xray integration was implemented as LOCAL PROOF ONLY under the mission authorization recorded in docs/DECISIONS.md D-30, without any Enzonic verification. This does not satisfy the gate above for production: every item above remains unverified on Enzonic, and the gate must still be cleared by an owner deployment before any production claim. See docs/DECISIONS.md §7.4 and docs/ARCHITECTURE.md §14.
+
 ## Subscriber
 
 Fields: display name, generated UUID, separate random subscription token, optional quota in bytes, optional UTC expiry, operator-controlled enabled flag, upload/download byte counters.

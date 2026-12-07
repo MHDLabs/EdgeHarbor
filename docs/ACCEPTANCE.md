@@ -30,6 +30,8 @@ The Enzonic Free Server Mode sleep after 15 minutes is explicitly deferred. It i
 
 The project owner runs these checks after implementation. An agent must not report them as passed unless it actually performed them on the selected Enzonic project.
 
+> Local-equivalent note (Phase 2, 7 Dec 2026): local equivalents of E2E-01 (pin + checksum), E2E-02 (config-test accept/reject), E2E-06 (loopback-only API in generated config), and E2E-07 (known traffic in the right user's counters) were proven locally only — see docs/DECISIONS.md §7.4. The host rows below remain owner-led and unrun; none is passed.
+
 | ID | Scenario | Pass condition |
 |---|---|---|
 | E2E-01 | Pinned Xray binary | Correct runtime binary runs; exact version and checksum recorded. |

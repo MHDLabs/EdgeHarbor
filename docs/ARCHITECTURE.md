@@ -47,6 +47,8 @@ XHTTP is HTTP-based streaming, not a WebSocket stream. It must preserve method, 
 
 The Deploy documentation does not establish that HTTP streaming, HTTP/2, ALPN, or XHTTP-specific behavior is transparently forwarded. Treat XHTTP as unverified. If it fails, do not buffer the complete request in memory and do not implement a custom XHTTP protocol. Stop and present measured evidence for a product decision.
 
+Local proof only (Phase 2, 7 Dec 2026): XHTTP `packet-up` at `/xhttp` and WebSocket at `/ws` both carry real traffic through the Node ingress to a local target, with incremental streaming and backpressure, on the pinned binary. This proves the Node proxy and Xray configuration locally; it proves nothing about Enzonic ingress streaming, ALPN, or cancellation timing (see §14).
+
 ### Outbound connections
 
 The existing and planned proxy behavior may require outbound destination TCP and DNS UDP. Enzonic's Deploy docs do not publish a complete egress policy for these socket types. Verify TCP and UDP independently on the actual target. Do not borrow networking guarantees from Enzonic VPS, Node.js Hosting, or game-server hosting.
@@ -81,6 +83,30 @@ If approved, preserve these Xray rules:
 - Loopback-only API and private inbounds.
 - Generate configuration from trusted records, validate before applying, preserve last-known-good state, and confirm process/API health before reporting success.
 
+### 5.1 Xray gate checklist — proven locally vs still UNKNOWN on Enzonic (Phase 2, 7 Dec 2026)
+
+Proven locally only (pinned binary v26.11.9, loopback, no Enzonic involvement):
+
+- Pin re-check and `.dgst` SHA-256 verification; `xray version` output; `xray run -test` exit codes (0 valid / 23 invalid).
+- `method` vs `network` naming: both work; configs emit `method` only.
+- Stdlib-only ZIP extraction, download verification, cached/provisioned/disabled acquisition modes.
+- Loopback-only VLESS + API inbounds, stats/policy config, `packet-up` XHTTP, WS + XHTTP independence.
+- Lifecycle: config-test-before-activation, DB last-known-good, bounded restarts (3), rollback, no-orphan stop, SIGTERM exit 0.
+- Stats via `xray api statsquery`, per-user attribution, dead-API `ok:false`, restart-reset.
+- Node ingress proxying for WS and XHTTP with streaming/backpressure and explicit unavailable refusals.
+
+Still UNKNOWN on Enzonic (each item must be proven on the real host before any production claim):
+
+- Binary execution and `child_process` supervision in Server Mode; filesystem writability/executability/persistence for the binary dir and config cache.
+- The runtime OS/architecture matching the pinned linux-64 asset; the Node runtime version.
+- Outbound TCP egress to real destinations; UDP DNS on port 53 (no `dns` object is emitted; DNS stays unclaimed).
+- HTTP streaming, cancellation, backpressure, HTTP/2 + ALPN through the public ingress for XHTTP; WSS upgrade through the ingress.
+- 512 MB accounting for Node + Xray + streams; sleep/wake behavior and in-flight connections.
+- Whether the Terms §4 Xray allowance governs Deploy specifically.
+- Remote libSQL behavior from Deploy (latency, scale-to-zero wake, transaction limits).
+
+See §14 for the unresolved gate list that the owner must clear by deployment.
+
 ## 6. Data persistence
 
 Production records must use a durable remote database. Deploy does not document persistent local-volume storage.
@@ -109,7 +135,7 @@ If the host lifecycle cannot safely supervise Xray or retain runtime state, stop
 
 If Xray StatsService passes the host gate, sample per-user uplink/downlink counters every 10 seconds and persist deltas to the selected remote database transactionally.
 
-A failed stats call marks accounting degraded; it must not reset usage or reactivate users. A process/deploy interruption may lose an uncollected counter delta. Do not promise exact per-packet accounting or a mathematically exact hard quota.
+Counters reset when the Xray process restarts (proven locally, Phase 2): a missing counter after restart means "no traffic since restart", never "usage was reset". Phase 3 sampling must snapshot counters, detect restarts, and never treat a missing counter as a zero delta that erases stored usage. A failed stats call marks accounting degraded; it must not reset usage or reactivate users. A process/deploy interruption may lose an uncollected counter delta. Do not promise exact per-packet accounting or a mathematically exact hard quota.
 
 ## 9. Authentication and secrets
 
@@ -150,8 +176,29 @@ The Node application is the primary Server Mode process. It must start on the pl
 
 If Xray child-process support is proven and approved, Node may supervise exactly the required pinned process with bounded restart behavior and graceful shutdown. Otherwise, implementation must stop for a product-owner decision.
 
+Phase 2 local behavior (not an Enzonic claim): the manager does not auto-start and does not restore last-known-good on boot — Phase 3 owns applying a validated client set once subscriber records exist. The DB table `xray_state` holds the last-known-good config; the config file on disk is a cache only. Shutdown sends SIGTERM, waits bounded (5 s), then SIGKILL.
+
 The app must be restart/redeploy safe because Enzonic deployments are immutable and can be rolled back. Durable application state belongs in the remote managed database, not the deployment bundle or assumed local disk.
 
 ## 13. Failure behavior
 
 Database errors fail closed for authentication and user changes. Config-test failure preserves prior known-good config. Xray API/process errors are not success. Missing endpoint data returns explicit error, never a fake node. Stats errors mark accounting degraded and never reset totals. Worker errors do not affect the origin.
+
+## 14. Enzonic data-plane gates — UNRESOLVED (Phase 2, 7 Dec 2026)
+
+The following gates are UNKNOWN pending an owner deployment. Phase 2 proved only local behavior (§5.1); no live Enzonic test, login, or deployment occurred. Do not describe any item below as verified, and do not treat local proof as host proof.
+
+1. **Executable execution**: can the pinned linux-64 Xray binary be packaged and executed in Server Mode (file permissions, exec bit, noexec mounts)?
+2. **Child process supervision**: may Node `child_process.spawn` a long-lived child, monitor it, and stop it cleanly under the host lifecycle?
+3. **Filesystem**: are `XRAY_BIN_DIR` (default `os.tmpdir()/edgeharbor-xray`) and the temp config location writable, executable, and retained across requests within one instance lifetime?
+4. **Port variable and bind behavior**: which env var carries the platform port, and do loopback binds for Xray inbounds/API work inside the instance?
+5. **Node runtime version**: which Node major does Deploy run (the pin `engines: 24.x` is the locally tested major only)?
+6. **Outbound TCP egress**: can Xray reach real destination addresses from Server Mode?
+7. **UDP DNS (port 53)**: does outbound UDP work at all? (No `dns` object is emitted until proven.)
+8. **Ingress streaming/ALPN**: do WSS upgrades and XHTTP streaming/cancellation/backpressure survive the public HTTPS ingress unchanged, including HTTP/2 + ALPN behavior?
+9. **512 MB accounting**: how is memory accounted, what happens on excess, and do Node + Xray + concurrent streams fit at the planned load?
+10. **Sleep/wake**: 15-minute idle sleep (deferred by the owner) and its effect on the child process and in-flight connections; database scale-to-zero interplay.
+11. **Policy scope**: does the Terms §4 proxy/VPN/Xray allowance govern Enzonic Deploy specifically (the page describes game-server hosting)?
+12. **Remote libSQL from Deploy**: latency, scale-to-zero wake, and interactive-transaction behavior of the managed database from Server Mode.
+
+Clearance path: the owner deploys this tree to Enzonic Deploy, runs the owner-led acceptance checks in docs/ACCEPTANCE.md, and records exact environment versions and results. Until then, every gate above stays UNKNOWN.

@@ -119,6 +119,10 @@ Track numbered migrations with:
 
 Each migration runs transactionally. A failed migration must not leave a partially upgraded schema.
 
+## 8.1 xray_state (Phase 2 runtime state, migration 002)
+
+Single-row table (`id = 1`) holding the last-known-good Xray config JSON, the Xray version it was verified with, and `applied_at`/`updated_at` timestamps. It is runtime state for the data-plane manager, not a subscriber record: it stores generated config (which contains subscriber UUIDs supplied by the caller), so it must never be served over HTTP or logged unredacted. The config file on disk is a cache only; this table is authoritative for rollback. No stats/polling tables exist yet — those belong to Phase 3.
+
 ## 9. Phase 6 Cloudflare records — DEFERRED
 
 DEFERRED 7 Dec 2026 (docs/DECISIONS.md D-29; ROADMAP Phase 6). Add only when the Worker connector phase begins, if it ever does. The schema below is a deferred record, not v1 work.
