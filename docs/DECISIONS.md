@@ -25,6 +25,14 @@ This register separates locked product decisions from technical risks that still
 | D-15 | Optional fixed Cloudflare Worker forwarder in Phase 6 | Locked as optional scope | Worker is not a proxy core or control plane |
 | D-16 | No payments, Telegram automation, multi-server, extra protocols, or unverified device limits | Locked non-goals | Protects first-release scope |
 | D-17 | Product and repository name: EdgeHarbor | Locked | Repository renamed to MHDLabs/EdgeHarbor |
+| D-18 | Node.js 26.x primary; Node.js 24.x minimum compatibility | Locked | Current maintained LTS baseline |
+| D-19 | Linux reference environment with durable storage and streaming HTTPS ingress | Locked as baseline; provider-specific support remains unverified | Keep application host-neutral without pretending every host is compatible |
+| D-20 | Planning load: 50 subscribers and 10 concurrent sessions | Locked as a sizing assumption, not a hard limit | Provides a concrete initial test envelope without promising capacity |
+| D-21 | Persian (fa-IR), RTL interface for v1 | Locked | Matches the initial operator and subscriber experience |
+| D-22 | Optional one-time import of the legacy UUID as the first subscriber | Locked | Preserves a migration path without importing unverifiable old usage |
+| D-23 | Admin password change revokes all sessions; emergency reset is local-only | Locked | No public password-recovery attack surface |
+| D-24 | Manual encrypted backup download/upload; no cloud destination | Locked | Keeps backup handling operator-controlled |
+| D-25 | better-sqlite3 13.2.0 as the SQLite driver | Locked for Phase 1 | Maintained driver with transaction support and Node 24/26 compatibility |
 
 ## 2. Compatibility decisions
 
@@ -52,7 +60,7 @@ Select and pin an exact official release during Phase 2. Record version, support
 Select the smallest maintained driver during Phase 1 that supports the chosen Node LTS and target host. Verify native-binary availability or compilation requirements. Do not depend on a release-candidate built-in SQLite API.
 
 ### R-05 — Load envelope
-Before tuning buffers, limits, and memory, define expected concurrent sessions and approximate subscriber count. Do not invent capacity claims from localhost tests. Benchmark the selected deployment and publish only the measured ceiling during final validation.
+The initial planning target is 50 subscriber records and 10 concurrent sessions. This is not a hard product cap or a performance claim. Benchmark the selected deployment and publish only the measured ceiling during final validation.
 
 ### R-06 — Cloudflare Worker
 Before implementing Phase 6, verify required API scopes, script deployment, WebSocket/XHTTP forwarding, origin reachability, and path-deny rules in a test account. Worker remains optional if any constraint cannot be met safely.
