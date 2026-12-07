@@ -2,7 +2,7 @@
 
 Status: product UI contract for v1. Last reviewed 2026-12-07.
 
-The interface is an operator tool, not a marketing site. Keep it small, responsive, accessible, and self-hosted. This document defines page purpose and control behavior before implementation.
+The interface is an operator tool, not a marketing site. Keep it small, responsive, accessible, and self-hosted. Version 1 is Persian (fa-IR) with RTL layout. This document defines page purpose and control behavior before implementation.
 
 ## 1. Global UI rules
 
@@ -43,6 +43,8 @@ Actions:
 - Sign in: verifies password and creates a secure session.
 - No username recovery or email reset route because v1 has one local admin.
 - Rate-limit failed attempts and avoid account-state leakage.
+- The authenticated administrator can change their password using the current password; a successful change revokes every active session.
+- Emergency recovery is available only through the local `npm run admin:reset-password` command. There is no public recovery endpoint.
 
 ### 2.3 Dashboard
 
@@ -180,8 +182,9 @@ Filter by event category only if needed by actual volume. No request-body viewer
 ### 2.10 Backup and restore
 
 Actions:
-- Create backup: produces a protected SQLite backup and version manifest.
-- Restore backup: requires explicit confirmation, validates the backup, and follows the documented safe restore sequence.
+- Create backup: produces an encrypted SQLite backup and version manifest for download.
+- Restore backup: accepts an encrypted backup upload, requires explicit confirmation, validates the backup and encryption key, and follows the documented safe restore sequence.
+- Backup encryption uses a purpose-derived key from `APP_ENCRYPTION_KEY`; the key is not stored inside the backup.
 - No remote/cloud storage target in v1.
 - Never overwrite the active DB before validating the backup and encryption key.
 
