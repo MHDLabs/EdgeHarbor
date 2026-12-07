@@ -1,8 +1,8 @@
-# Decision Register and Pre-Code Gates
+# Decision Register and Implementation Risks
 
-Status: product decisions frozen for the planning baseline; technical gates remain open where evidence is required. Last reviewed 2026-12-07.
+Status: product decisions frozen for the planning baseline. Implementation risks are tracked in relevant phases; real-world acceptance is owner-led in Phase 7. Last reviewed 2026-12-07.
 
-This register separates decisions already made from facts that must be tested before implementation. An agent must not turn an open gate into an assumption.
+This register separates locked product decisions from technical risks that still need evidence. The standalone pre-implementation Phase 0 is intentionally removed: implementation may proceed, while deployment-specific evidence is collected during implementation and final owner-led acceptance. An agent must not turn an unverified assumption into a fact.
 
 ## 1. Locked product decisions
 
@@ -12,7 +12,7 @@ This register separates decisions already made from facts that must be tested be
 | D-02 | One local administrator, multiple subscribers | Locked | No roles, teams, signup, or multi-tenancy |
 | D-03 | Node.js control plane; official Xray-core data plane | Locked | Do not implement proxy protocols in application code |
 | D-04 | VLESS only | Locked | Avoid protocol sprawl |
-| D-05 | XHTTP and WebSocket only | Locked, ingress-gated | Both are Xray transports; full-path proof required |
+| D-05 | XHTTP and WebSocket only | Locked; end-to-end validation in Phase 7 | Both are Xray transports; ingress behavior must be validated on the selected host |
 | D-06 | UDP DNS port 53 only | Locked | Other UDP is rejected |
 | D-07 | TLS required at trusted public ingress | Locked | No public plaintext client transport |
 | D-08 | Persistent SQLite, one writer | Locked | Fits a single-instance host |
@@ -24,7 +24,7 @@ This register separates decisions already made from facts that must be tested be
 | D-14 | Manual endpoint management | Locked | No scanner, discovery, or external catalog crawler |
 | D-15 | Optional fixed Cloudflare Worker forwarder in Phase 6 | Locked as optional scope | Worker is not a proxy core or control plane |
 | D-16 | No payments, Telegram automation, multi-server, extra protocols, or unverified device limits | Locked non-goals | Protects first-release scope |
-| D-17 | Existing repo name retained; product brand undecided | Locked | No unauthorized rename |
+| D-17 | Product and repository name: EdgeHarbor | Locked | Repository renamed to MHDLabs/EdgeHarbor |
 
 ## 2. Compatibility decisions
 
@@ -33,49 +33,36 @@ This register separates decisions already made from facts that must be tested be
 - v2rayN compatibility is determined by the selected core, not the application name alone.
 - No client is declared supported until the generated profile imports and carries real traffic with a recorded version.
 
-These statements are based on upstream documentation checked on 2026-12-07. Recheck when Phase 0/4 begins.
+These statements are based on upstream documentation checked on 2026-12-07. Recheck during Phase 4 and confirm with exact client versions during Phase 7.
 
-## 3. Pre-code technical gates
+## 3. Implementation risks and evidence
 
-These items are intentionally unresolved until measured. No product implementation should start before Phase 0 closes them.
+These risks do not create a separate pre-coding phase. Resolve implementation-specific choices in the phase where they are needed, and record deployment/client evidence during Phase 7.
 
-### G-01 — Hosting target
-Primary candidate: Enzonic Node.js Hosting, not Enzonic Deploy Free Server Mode.
-The current Node.js Hosting page advertises an always-on service and Node.js 22. The Deploy Free Server Mode page describes sleeping after 15 minutes without requests. These are separate products.
+### R-01 — Hosting target
+Enzonic Node.js Hosting and Enzonic Deploy are separate products. Do not assume their storage, runtime, idle behavior, or terms are interchangeable. Before production use, the project owner must verify that the selected host permits the service, can execute the pinned Xray binary, provides durable storage, and supports the required ingress. Do not add synthetic traffic to prevent sleep.
 
-Before selecting the host, prove:
-- official Xray binary can execute in the service environment;
-- the service can keep Node and Xray running within its policy;
-- its storage is truly durable across restart and redeploy;
-- WebSocket upgrades and XHTTP streaming survive its ingress;
-- its current product terms permit the intended use.
+### R-02 — XHTTP ingress and ALPN
+The implementation must use a streaming HTTP path separate from WebSocket upgrades. The project owner validates real bidirectional traffic through the selected public ingress, Node streaming proxy, and Xray XHTTP inbound in Phase 7. Record XHTTP mode, ALPN, host, and client version. If ingress buffers or breaks the stream, revise the design; do not implement a custom XHTTP protocol.
 
-If any requirement fails, select a different compliant host. Do not add synthetic traffic to prevent sleep.
+### R-03 — Xray release
+Select and pin an exact official release during Phase 2. Record version, supported host architectures, release source, SHA-256, config-test result, and API method behavior. Never use floating latest.
 
-### G-02 — XHTTP ingress and ALPN
-Prove real bidirectional traffic through the exact public ingress, Node streaming proxy, and Xray XHTTP inbound. Record XHTTP mode, ALPN, and client version. If the host buffers or breaks the stream, revise the design before application code.
+### R-04 — SQLite driver
+Select the smallest maintained driver during Phase 1 that supports the chosen Node LTS and target host. Verify native-binary availability or compilation requirements. Do not depend on a release-candidate built-in SQLite API.
 
-### G-03 — Xray release
-Select an exact official release only after G-01/G-02. Record the version, supported host architectures, release source, SHA-256, config-test result, and API method behavior. Never use floating latest.
+### R-05 — Load envelope
+Before tuning buffers, limits, and memory, define expected concurrent sessions and approximate subscriber count. Do not invent capacity claims from localhost tests. Benchmark the selected deployment and publish only the measured ceiling during final validation.
 
-### G-04 — SQLite driver
-Select the smallest maintained driver that supports the chosen Node 22 runtime and target host. Verify native-binary availability or compilation requirements on the actual host. Do not depend on a release-candidate built-in SQLite API.
+### R-06 — Cloudflare Worker
+Before implementing Phase 6, verify required API scopes, script deployment, WebSocket/XHTTP forwarding, origin reachability, and path-deny rules in a test account. Worker remains optional if any constraint cannot be met safely.
 
-### G-05 — Load envelope
-Before tuning buffers, limits, and memory, define the expected concurrent sessions and approximate subscriber count. Do not invent capacity claims from a successful localhost test. Benchmark the real host and publish the tested ceiling.
+## 4. Evidence and validation
 
-### G-06 — Cloudflare Worker
-Before Phase 6, prove required API scopes, script deployment, WebSocket/XHTTP forwarding, origin reachability, and path deny rules in a test account. Worker remains optional if any constraint cannot be met safely.
-
-## 4. Rules for closing a gate
-
-A gate is closed only when:
-1. The test environment and exact software versions are recorded.
-2. The relevant acceptance test passes.
-3. Evidence and limits are documented.
-4. If the result changes product behavior, PROJECT-SPEC.md and ARCHITECTURE.md are updated before implementation.
-
-A failed gate is not permission to invent a workaround. It triggers a documented architecture decision and, when needed, a user decision.
+- Unit and integration tests belong to the implementation phase that introduces the behavior.
+- Do not claim real-host, real-client, persistence-after-redeploy, or end-to-end compatibility from local tests or documentation alone.
+- The project owner performs final real-world acceptance in Phase 7 and records exact environment/software versions, results, limitations, and failures.
+- A failed final test is not permission to invent a workaround. It triggers a documented architecture decision and, when needed, a user decision.
 
 ## 5. Change control
 

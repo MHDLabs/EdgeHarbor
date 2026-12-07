@@ -4,20 +4,26 @@ Status: required test contract. Last reviewed 2026-12-07.
 
 A build, process start, generated config, or HTTP 200 response is not enough. Features are complete only when their relevant criteria pass.
 
-## Phase 0 technical proof
+## Final user-led end-to-end acceptance
+
+The project owner runs these checks after implementation, on the actual selected deployment host. These checks are not a pre-coding gate and must not be reported as passed by an agent that did not execute them.
 
 | ID | Scenario | Pass condition |
 |---|---|---|
-| P0-01 | Pinned Xray binary | Correct host binary runs; version and checksum recorded |
-| P0-02 | Config validation | Xray config-test accepts valid config and rejects invalid config |
-| P0-03 | WebSocket through Node | Client handshake and bidirectional traffic succeed |
-| P0-04 | XHTTP through Node | Client handshake and bidirectional traffic succeed without whole-body buffering |
-| P0-05 | Early data | Exact supported behavior works; malformed data fails safely |
-| P0-06 | API isolation | Xray API reachable from loopback only |
-| P0-07 | Per-user stats | Known test bytes appear in the expected user counters |
-| P0-08 | Stats after restart | Stored usage is not reset |
-| P0-09 | Durable storage | SQLite survives process and deployment restart |
-| P0-10 | Host compliance | Binary, process, storage, networking, and usage comply with host terms |
+| E2E-01 | Pinned Xray binary | Correct host binary runs; exact version and checksum recorded |
+| E2E-02 | Config validation | Xray config-test accepts valid config and rejects invalid config |
+| E2E-03 | WebSocket through public ingress | Exact client handshake and bidirectional traffic succeed |
+| E2E-04 | XHTTP through public ingress | Exact client handshake and bidirectional traffic succeed without whole-body buffering |
+| E2E-05 | Early data and malformed input | Supported behavior works; malformed data fails safely |
+| E2E-06 | API isolation | Xray API is reachable from loopback only |
+| E2E-07 | Per-user statistics | Known test bytes appear in the expected user counters |
+| E2E-08 | Stats and persistence after restart | Stored usage is not reset |
+| E2E-09 | Durable storage | SQLite survives process restart and deployment restart/redeploy |
+| E2E-10 | Host compliance | Binary, process, storage, networking, and usage comply with current host terms |
+| E2E-11 | Client compatibility | Exact supported client versions import profiles and carry real traffic |
+| E2E-12 | Recovery | Backup restores into a clean DATA_DIR and a restored subscriber reconnects |
+
+Record host/product, OS/architecture, Node and Xray versions, Xray checksum, exact client/core versions, XHTTP mode/ALPN, successful client/transport pairs, tests not run, and observed limits. No local test or HTTP 200 response substitutes for this evidence.
 
 ## Admin and first-run
 - Fresh DB plus valid SETUP_TOKEN creates first admin.

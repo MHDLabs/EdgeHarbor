@@ -65,9 +65,9 @@ The Node documentation reviewed for this plan labels its built-in SQLite API as 
 
 - https://github.com/byJoey/cfnew-node
 - https://github.com/byJoey/cfnew-panel
-- https://github.com/MHDLabs/cfnew-node/blob/main/LICENSE
+- https://github.com/MHDLabs/EdgeHarbor/blob/main/LICENSES/CFNEW-SOURCE-LICENSE.txt
 
-The original source license in this fork requires retaining source and attribution obligations for inherited/derivative material. AI rewrite, refactor, language conversion, or renaming does not remove those obligations. See NOTICE.md.
+The inherited CFnew source license is preserved separately at LICENSES/CFNEW-SOURCE-LICENSE.txt. EdgeHarbor-authored contributions use GPL-3.0-only; the root LICENSE does not relicense inherited material. AI rewrite, refactor, language conversion, or renaming does not remove obligations attached to inherited source. See NOTICE.md.
 
 ## 8. UI reference boundary
 
@@ -77,4 +77,4 @@ Use only general visual and usability inspiration. Its repository license prohib
 
 ## 9. Research limitations
 
-Hosting plans, client compatibility, API scopes, Xray settings, and runtime support can change. This file records sources checked on 2026-12-07. Phase 0 must repeat validation against the exact selected host and pinned software versions. Documentation is not a substitute for bidirectional traffic tests.
+Hosting plans, client compatibility, API scopes, Xray settings, and runtime support can change. This file records sources checked on 2026-12-07. The project owner must validate the exact selected host and pinned software versions during final Phase 7 acceptance. Documentation is not a substitute for bidirectional traffic tests.

@@ -1,6 +1,6 @@
 # Architecture
 
-Status: approved planning architecture, subject to Phase 0 proof. Last reviewed 2026-12-07.
+Status: approved planning architecture. Deployment-specific behavior remains subject to final user-led acceptance in Phase 7. Last reviewed 2026-12-07.
 
 ## 1. Runtime topology
 
@@ -21,7 +21,7 @@ Status: approved planning architecture, subject to Phase 0 proof. Last reviewed 
 
 Only Node's public listener binds to the platform PORT. Xray inbounds and its gRPC API bind to loopback. No private listener binds to 0.0.0.0.
 
-## 2. Phase 0 ingress proof
+## 2. Ingress and transport requirements
 
 XHTTP is HTTP-based streaming, not a WebSocket stream. It must not be sent through a WebSocket-only handler.
 
@@ -29,7 +29,7 @@ Node must preserve method, path, query, content type, required headers, body str
 
 The initial test target is an HTTP/1.1 streaming proxy to Xray's loopback XHTTP inbound and a separate WebSocket upgrade proxy to the loopback WS inbound. Exact XHTTP mode and ALPN must be proven through the selected host ingress; do not assume h2 or h3 survives an arbitrary host proxy.
 
-Gate: a real Mihomo XHTTP client and a real WebSocket client must carry bidirectional application traffic through public TLS ingress, Node, and Xray. If streaming breaks or needs unsafe buffering, stop and revise the architecture before implementing UI. Do not write a custom XHTTP protocol implementation.
+Implementation requirement: final user-led acceptance in Phase 7 must prove that a real Mihomo XHTTP client and a real WebSocket client carry bidirectional application traffic through public TLS ingress, Node, and Xray. If streaming breaks or needs unsafe buffering, revise the architecture. Do not write a custom XHTTP protocol implementation.
 
 ## 3. Node responsibilities
 

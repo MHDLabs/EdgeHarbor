@@ -3,6 +3,7 @@
 Status: approved planning baseline. Last reviewed 2026-12-07.
 
 ## Product
+EdgeHarbor is the product and repository name.
 A self-hosted single-node VLESS gateway with one administrator and multiple subscribers. Node.js is the control plane. Official Xray-core is the only proxy data plane.
 
 ## Scope
@@ -69,4 +70,6 @@ Old UUID environment variable may be offered for one-time import after explicit 
 No protocols/transports beyond VLESS/XHTTP/WS; no REALITY, Vision, VMess, Trojan, Shadowsocks, SOCKS, WireGuard, gRPC transport, arbitrary UDP; no multi-node/cluster/load balancing; no multiple admins or public registration; no payments/billing/Telegram bots; no scanners or endpoint discovery; no unverified device limits; no automatic quota reset; no raw Xray JSON or arbitrary shell; no plugin system; no analytics/telemetry/external fonts; no synthetic traffic to evade hosting policies.
 
 ## Release boundary
+Real deployment, both transport paths, client interoperability, persistence after redeploy, and backup recovery are verified by the project owner during final Phase 7 acceptance. Until then, these are requirements, not claimed capabilities.
+
 Both transports must pass real traffic tests. Subscriber lifecycle and stats must persist across restart. Quota behavior must be accurately represented. Client profile import tests, admin/subscriber isolation, database restore, and a clean security review are required.

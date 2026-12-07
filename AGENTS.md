@@ -86,7 +86,7 @@ If a task conflicts with this contract, stop and explain the conflict. Do not si
 - Work on main unless the user asks for another branch.
 - Do not force-push, rewrite history, or rename the repository without explicit permission.
 - Keep specification changes separate from implementation changes.
-- Preserve LICENSE and attribution obligations. See NOTICE.md.
+- Preserve GPL-3.0-only terms for EdgeHarbor-authored contributions and separate original license/attribution obligations for inherited CFnew material. See NOTICE.md and LICENSES/CFNEW-SOURCE-LICENSE.txt.
 
 ## Definition of done
 A process starting, a generated config parsing, or /healthz returning 200 is not enough. Proxy features require real handshakes and bidirectional traffic. Quota requires verified accounting and blocking behavior. Persistence requires restart/redeploy tests. Worker deployment requires real deploy, update, disable, and deletion tests.

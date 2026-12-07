@@ -1,6 +1,6 @@
 # Data Model Contract
 
-Status: logical schema planning baseline. Exact SQL is implementation work after Phase 0. Last reviewed 2026-12-07.
+Status: logical schema planning baseline. Exact SQL is implementation work in Phase 1. Last reviewed 2026-12-07.
 
 This document defines the minimum logical records required by the product. It does not mandate an ORM or an over-generalized schema.
 

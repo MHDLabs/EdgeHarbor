@@ -1,6 +1,14 @@
 # Source and Third-Party Notices
 
-This repository is a fork of byJoey/cfnew-node and contains inherited code and data from the CFnew project family.
+EdgeHarbor is the renamed continuation of the MHDLabs fork of byJoey/cfnew-node. The repository contains both EdgeHarbor-authored material and inherited CFnew code/data. These components do not all share one license.
+
+## License scope
+
+- **EdgeHarbor-authored contributions:** GNU General Public License, version 3 only (GPL-3.0-only), as stated in the repository root LICENSE.
+- **Inherited CFnew source and data:** retain the original CFnew source-use and attribution license reproduced in [LICENSES/CFNEW-SOURCE-LICENSE.txt](LICENSES/CFNEW-SOURCE-LICENSE.txt). The root GPL file does not relicense those materials.
+- **Third-party dependencies and assets:** retain their own licenses and notices.
+
+Do not describe every file in this repository as GPL-3.0-only unless its copyright holder has authorized that licensing. When redistributing a combined or derivative work, preserve all applicable license texts and attribution, identify substantive changes, and verify that the intended combination and distribution comply with every applicable license. If compatibility is unclear, obtain permission from the relevant rights holder or legal advice before distribution.
 
 ## Inherited source
 
@@ -10,7 +18,7 @@ This repository is a fork of byJoey/cfnew-node and contains inherited code and d
 - server.js and preferred.js in the initial baseline are inherited CFnew implementation.
 - preferred-catalog.json is a snapshot of CFnew preferred endpoint data.
 
-The included LICENSE contains the governing source-use and attribution conditions. Keep it when redistributing or creating derivative versions. Clearly identify substantive changes. Automated rewriting, language conversion, refactoring, or renaming does not remove inherited-source obligations.
+Renaming the repository, refactoring, language conversion, AI-assisted rewriting, or replacing parts of the implementation does not erase obligations attached to inherited material. Clearly mark substantial changes and preserve source attribution.
 
 ## Direct dependency in the initial baseline
 

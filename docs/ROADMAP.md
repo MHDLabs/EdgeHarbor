@@ -2,37 +2,9 @@
 
 Status: planning baseline. Last reviewed 2026-12-07.
 
+The standalone pre-implementation Phase 0 was removed by product-owner decision. Implementation proceeds through Phases 1–6. Real deployment and end-to-end client traffic validation are performed by the project owner in Phase 7.
+
 Phases are sequential. A phase is not complete because code exists; its exit criteria must pass. Keep each task small and reviewable under Ponytail.
-
-## Phase 0 — Architecture proof (no product implementation)
-
-Purpose: prove risky runtime assumptions before building around them.
-
-Tasks:
-- [ ] Verify official Xray binary runs on the target Linux host and architecture.
-- [ ] Create minimal Xray VLESS WebSocket and XHTTP configs.
-- [ ] Put Node HTTP ingress in front of Xray.
-- [ ] Prove WebSocket upgrade and bidirectional traffic.
-- [ ] Prove XHTTP streaming with no whole-body buffering.
-- [ ] Test XHTTP with exact Mihomo release and actual host ingress/ALPN.
-- [ ] Test WebSocket with exact sing-box and Mihomo releases.
-- [ ] Test v2rayN + Xray core if available.
-- [ ] Verify HandlerService add/remove user.
-- [ ] Verify StatsService per-user upload/download counters.
-- [ ] Verify counter behavior across clean Xray restart.
-- [ ] Verify SQLite data survives app and deployment restart.
-- [ ] Verify host policy, binary execution, process lifetime, storage, TLS, WebSocket upgrade, HTTP streaming.
-- [ ] If Worker remains desired, verify Cloudflare API scopes and forwarding with a test account.
-
-Exit criteria:
-- Both transports carry real application traffic end to end.
-- Usage counters reflect known test traffic and can be reconciled after restart.
-- Database survives restart/redeploy.
-- Xray API is private.
-- Host permits service and meets persistence/streaming requirements.
-- No synthetic traffic or idle-wake workaround is needed.
-
-Stop if XHTTP cannot be reliably passed through chosen ingress. Revise architecture before implementation; do not implement a custom XHTTP protocol.
 
 ## Phase 1 — Application foundation
 
@@ -117,19 +89,22 @@ Tasks:
 
 Exit: test Worker deploy/update/disable/delete works; token never leaks; only proxy paths forward; origin records stats; no unrelated account resources change.
 
-## Phase 7 — Release hardening
+## Phase 7 — User-led end-to-end validation and release hardening
 
 Tasks:
 - [ ] Run full automated tests.
 - [ ] Run Ponytail audit and review.
-- [ ] Run real client traffic for each supported pair.
-- [ ] Test backup/restore on a clean environment.
+- [ ] Project owner runs real client traffic for each supported client/transport pair on the selected deployment host.
+- [ ] Project owner verifies public TLS ingress, WebSocket upgrades, XHTTP streaming/ALPN, and bidirectional traffic.
+- [ ] Project owner verifies host policy compliance, executable Xray binary, durable storage, and restart/redeploy behavior.
+- [ ] Project owner records exact host, OS/architecture, Xray and client versions, and observed limits.
+- [ ] Project owner verifies backup/restore on a clean environment.
 - [ ] Test shutdown, Xray crash, config failure, DB failure, stats failure.
 - [ ] Check dependency licenses and update NOTICE.md.
 - [ ] Verify clean-host deployment docs.
 - [ ] Publish limitations and backup guidance.
 
-Release gate: no unresolved Must Fix security, data-loss, protocol, persistence, or compatibility finding.
+Release gate: the project owner has completed the real-world acceptance checklist and there are no unresolved Must Fix security, data-loss, protocol, persistence, or compatibility findings. Automated tests and code review do not substitute for this final external validation.
 
 ## Explicitly deferred
 Payments, Telegram automation, multi-server support, user self-registration, multiple admins, connection/device limits, automatic endpoint scanning, more proxy protocols, and automatic quota cycles are not v1 roadmap items. Add only after a separate product-spec change.
