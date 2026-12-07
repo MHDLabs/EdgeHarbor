@@ -29,7 +29,11 @@ Record host/product, OS/architecture, Node and Xray versions, Xray checksum, exa
 - Fresh DB plus valid SETUP_TOKEN creates first admin.
 - Setup is unavailable after admin exists, including reuse of old setup token.
 - Missing/invalid APP_ENCRYPTION_KEY fails safely and does not silently generate a replacement.
-- Wrong passwords are rejected and rate-limited.
+- Wrong passwords are rejected and rate-limited persistently across process restart.
+- The sixth failed attempt inside the configured five-attempt window is rate-limited; the rate-limit table stores only HMACed peer identities.
+- Password change requires the current password and revokes all active sessions.
+- Emergency password reset is available only through the local CLI and revokes all sessions; there is no public reset route.
+- Passwords shorter than 12 characters are rejected.
 - Production session cookie is HttpOnly, Secure, SameSite=Strict.
 - Invalid/expired sessions fail.
 - State changes without CSRF token fail.
@@ -104,11 +108,18 @@ Record host/product, OS/architecture, Node and Xray versions, Xray checksum, exa
 ## Persistence and recovery
 - Database survives app and deployment restart.
 - Backup created without logging its contents.
+- Backup download produces an authenticated encrypted file; tampering and wrong-key restores fail without changing the active DB.
 - Restore tested into clean DATA_DIR.
 - Encryption key mismatch detected before readiness.
 - Xray config regenerated and validated after restore.
 - At least one restored subscriber reconnects.
 - Missing/corrupt backup fails without overwriting current DB.
+
+## Approved v1 baseline
+- Linux deployment reference with Node.js 26.x primary and Node.js 24.x minimum compatibility.
+- Persian (fa-IR) RTL interface; no remote fonts, scripts, or analytics.
+- Initial sizing scenario: 50 subscriber records and 10 concurrent sessions, measured on the selected deployment; this is not a guaranteed limit.
+- Optional legacy UUID import creates the first subscriber only after explicit operator confirmation; old usage is not imported.
 
 ## Release evidence
 Record commit, Node version, host OS/architecture, Xray version/checksum, exact Mihomo/sing-box/v2rayN versions and cores, passed transport/client pairs, tests not run, and known quota/hosting limits.
