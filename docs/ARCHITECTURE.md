@@ -1,104 +1,115 @@
 # Architecture
 
-Status: approved planning architecture. Deployment-specific behavior remains subject to final user-led acceptance in Phase 7. Last reviewed 2026-12-07.
+Status: Enzonic-first planning architecture. Host-dependent components remain gated on evidence. Last reviewed 2026-12-07.
 
 ## 1. Runtime topology
 
-    Client HTTPS/WSS
-      -> trusted host TLS ingress
-      -> Node.js public HTTP listener
+Target: one Enzonic Deploy Free Server Mode instance.
+
+    Client HTTPS / WSS
+      -> Enzonic public HTTPS ingress
+      -> one Node.js Server Mode listener on the platform-assigned port
          -> /admin/* and /api/admin/*: administrator application
          -> /portal/*: subscriber portal
          -> /sub/*: subscription generator
-         -> /ws: WebSocket upgrade proxy to Xray loopback WS inbound
-         -> /xhttp: streaming HTTP proxy to Xray loopback XHTTP inbound
-         -> SQLite at DATA_DIR/application.sqlite
-         -> official Xray-core child process
-         -> local Xray gRPC API at 127.0.0.1 only
+         -> /ws: WebSocket path (upgrade support documented; real traffic must be tested)
+         -> /xhttp: HTTP streaming path (not yet verified through ingress)
+         -> remote managed database over TLS (engine/client not yet selected)
+         -> optional Xray child process (only after Enzonic execution compatibility is proven)
+              -> private loopback inbounds and local gRPC API only
 
     Optional later:
-    Cloudflare Worker -> approved /ws and /xhttp paths -> configured origin -> Node -> Xray
+    Cloudflare Worker -> approved /ws and /xhttp paths -> Enzonic public origin
 
-Only Node's public listener binds to the platform PORT. Xray inbounds and its gRPC API bind to loopback. No private listener binds to 0.0.0.0.
+Do not create a VPS topology. No root-owned service, systemd unit, Docker daemon, direct public port 443 listener, or second public listener is part of the Enzonic target.
 
-## 2. Ingress and transport requirements
+## 2. Enzonic ingress and runtime boundary
 
-XHTTP is HTTP-based streaming, not a WebSocket stream. It must not be sent through a WebSocket-only handler.
+Enzonic documents Server Mode for apps that listen on a port and explicitly names WebSocket servers. Free Server Mode currently provides one instance with a 512 MB memory allowance. Public HTTPS and custom/free subdomains are managed by Enzonic.
 
-Node must preserve method, path, query, content type, required headers, body streaming, backpressure, cancellation, disconnect, timeout, and error semantics. It must not buffer an entire stream or permit unbounded memory growth. WebSocket upgrades use a separate path. Unknown paths and malformed upgrades are rejected.
+Requirements:
+- Use the port assigned by the platform. Confirm the exact environment variable and bind requirements from the actual Enzonic project/build output; do not hardcode 3000 or 443.
+- The Node app must be the one public listener. TLS is terminated at the trusted Enzonic ingress.
+- Do not assume multiple public listeners, direct raw TCP/UDP ingress, root permissions, systemd, Docker, or arbitrary OS package installation.
+- Enzonic Deploy's public docs do not specify a durable local volume. Treat deployment-local files as ephemeral unless the provider explicitly documents otherwise.
+- Environment variables are stored separately by production/preview/development environment. Keep secrets out of the repository and previews.
+- Server Mode's 15-minute idle sleep is explicitly deferred. Do not send synthetic requests or implement keep-alive behavior to defeat it.
 
-The initial test target is an HTTP/1.1 streaming proxy to Xray's loopback XHTTP inbound and a separate WebSocket upgrade proxy to the loopback WS inbound. Exact XHTTP mode and ALPN must be proven through the selected host ingress; do not assume h2 or h3 survives an arbitrary host proxy.
+## 3. Network and transport requirements
 
-Implementation requirement: final user-led acceptance in Phase 7 must prove that a real Mihomo XHTTP client and a real WebSocket client carry bidirectional application traffic through public TLS ingress, Node, and Xray. If streaming breaks or needs unsafe buffering, revise the architecture. Do not write a custom XHTTP protocol implementation.
+### WebSocket
 
-## 3. Node responsibilities
+WebSocket server applications are explicitly named by Enzonic as a Server Mode use case. The real WSS upgrade must be tested through the public host ingress. Confirm path, headers, early-data behavior, bidirectional streaming, disconnection, and backpressure. Do not claim success based only on a generic HTTP endpoint.
 
-Node owns first-run setup, admin sessions, subscriber CRUD/state, endpoint records, subscription rendering, subscriber portal, Xray lifecycle/config, Xray API calls, usage reconciliation, quota/expiry decisions, logs/audit events, and the later Cloudflare connector.
+### XHTTP
 
-Node does not implement VLESS parsing, XHTTP, TCP destination dialing, arbitrary UDP forwarding, protocol encryption/obfuscation, or another proxy engine.
+XHTTP is HTTP-based streaming, not a WebSocket stream. It must preserve method, path, query, content type, required headers, body streaming, backpressure, cancellation, disconnect, timeout, and error semantics.
 
-Use built-in http, crypto, fs, path, child_process where appropriate. Reuse existing ws for WebSocket if still needed. Do not add a web framework, ORM, frontend framework, or reverse proxy dependency unless the smallest safe design requires it and a test demonstrates why.
+The Deploy documentation does not establish that HTTP streaming, HTTP/2, ALPN, or XHTTP-specific behavior is transparently forwarded. Treat XHTTP as unverified. If it fails, do not buffer the complete request in memory and do not implement a custom XHTTP protocol. Stop and present measured evidence for a product decision.
 
-## 4. Xray binary and configuration
+### Outbound connections
 
-- Official Xray release artifacts only.
-- Pin exact version and host OS/architecture in a tracked manifest.
-- Verify SHA-256 against official release metadata before execution.
-- Never download or execute floating latest.
-- Store binary under a controlled runtime directory.
-- Fail closed on download, checksum, extraction, or config-test failure.
-- Run child processes with fixed executable paths and argument arrays, never shell strings assembled from user input.
+The existing and planned proxy behavior may require outbound destination TCP and DNS UDP. Enzonic's Deploy docs do not publish a complete egress policy for these socket types. Verify TCP and UDP independently on the actual target. Do not borrow networking guarantees from Enzonic VPS, Node.js Hosting, or game-server hosting.
 
-Generate config from trusted records: VLESS WS inbound, VLESS XHTTP inbound, stats and per-user policies, local API services, and DNS-only UDP policy. No public API, arbitrary user inbounds/outbounds/rules, or raw user config.
+## 4. Node responsibilities
 
-Each Xray user gets a stable opaque internal stats identifier in Xray user metadata. It must not be a personal email address or contain personal data.
+Node owns first-run setup, admin sessions, subscriber CRUD/state, endpoint records, subscription rendering, subscriber portal, data-plane lifecycle when permitted, usage reconciliation, quota/expiry decisions, logs/audit events, and the later Cloudflare connector.
 
-## 5. Applying config and users
+Node is not an alternate proxy core. It must not become an unreviewed custom VLESS parser, XHTTP implementation, TCP destination dialer, or arbitrary UDP forwarder as a workaround for Xray incompatibility.
 
-1. Build candidate config from database state.
+Use only capabilities actually available in Enzonic's runtime. Do not require systemd, root, Docker, a local package manager, or a persistent local data directory.
+
+## 5. Xray binary and process compatibility gate
+
+Official Xray-core remains the selected sole proxy data plane in the approved design, but Enzonic Deploy does not publicly document arbitrary binary execution or Node child-process supervision.
+
+Before implementation, prove:
+- The pinned official release matches the actual runtime OS and architecture.
+- The binary can be packaged and executed in Server Mode.
+- Node may spawn, monitor, and stop the process.
+- Required config/runtime files can be created safely.
+- Xray can bind only to loopback for private inbounds and its gRPC API.
+- Node plus Xray fit inside the 512 MB allowance at the planned load.
+- Process shutdown, crash, redeploy, and recovery are compatible with Enzonic lifecycle behavior.
+
+If any of these remain unknown or fail, stop and request an explicit product-owner decision. Never silently switch to a custom Node proxy implementation or a VPS.
+
+If approved, preserve these Xray rules:
+- Official release artifacts only; pin exact version and OS/architecture.
+- Verify SHA-256 before execution; never download floating latest.
+- Fixed executable path and argument array; never build a shell command from user data.
+- Loopback-only API and private inbounds.
+- Generate configuration from trusted records, validate before applying, preserve last-known-good state, and confirm process/API health before reporting success.
+
+## 6. Data persistence
+
+Production records must use a durable remote database. Deploy does not document persistent local-volume storage.
+
+Enzonic Databases currently lists libSQL over HTTPS and PostgreSQL with TLS endpoints. Evaluate libSQL first as the closest managed fit to the previous SQLite model; use PostgreSQL if the remote libSQL client/transaction behavior is unsuitable. The exact engine and client remain open.
+
+Do not use better-sqlite3 against a remote libSQL endpoint. It is a local SQLite driver. Do not use DATA_DIR or a local SQLite file as the authoritative database. Any temporary runtime files are disposable.
+
+The Enzonic Databases free tier currently documents 10 databases, 3 GB per database and 10 GB total storage, 0.25 vCPU / 512 MB compute, TLS hostnames, daily backups retained for one day, and scale-to-zero after five minutes without connections. The five-minute database sleep is a separate deferred issue; do not add artificial activity.
+
+## 7. Applying subscriber state
+
+The database remains the source of truth. If Xray is approved and available:
+1. Build candidate configuration from validated database state.
 2. Validate generated values.
-3. Write a restrictive temporary file.
+3. Write only to an allowed temporary/runtime location.
 4. Run Xray config-test.
-5. On failure, keep the last known-good config.
-6. Atomically replace active config.
-7. Restart only when required.
-8. Confirm process/API health before reporting success.
+5. Keep the last known-good config if validation fails.
+6. Apply changes through documented Xray APIs where supported.
+7. Confirm Xray state before reporting success.
+8. Reconcile from the durable database after process restart or redeploy.
 
-For user add/remove, use documented local HandlerService only after proving the exact command path. Database is authoritative; rebuild active Xray users from DB after restart. Never report success before Xray confirms. If DB and Xray diverge, reconcile and show degraded state.
+If the host lifecycle cannot safely supervise Xray or retain runtime state, stop and report the constraint rather than faking success.
 
-## 6. Xray traffic statistics
+## 8. Traffic statistics and quota
 
-Enable stats and required per-user uplink/downlink policy. Query StatsService counters:
-- user>>>{internal-id}>>>traffic>>>uplink
-- user>>>{internal-id}>>>traffic>>>downlink
+If Xray StatsService passes the host gate, sample per-user uplink/downlink counters every 10 seconds and persist deltas to the selected remote database transactionally.
 
-For every poll:
-- If current counter is not lower than last, add the difference.
-- If current counter is lower, treat it as a reset and add the current value.
-- Persist totals and last counters in one database transaction.
-- If stats are unavailable, mark accounting degraded; do not reset usage.
-- Stats failure never unblocks expired or quota-exceeded users.
-
-A crash between Xray counter updates and database polling can lose an uncollected delta. Do not promise exact per-packet accounting or a mathematically exact hard quota.
-
-## 7. SQLite and persistence
-
-- Database: DATA_DIR/application.sqlite.
-- WAL mode and foreign keys enabled.
-- Parameterized SQL for user data.
-- Numbered transactional schema migrations.
-- Restrictive file permissions.
-- One application writer; multiple replicas unsupported.
-- DATA_DIR must be durable. Ephemeral storage is not production-ready.
-- Use the pinned better-sqlite3 13.2.0 driver; do not require a release-candidate built-in SQLite API.
-
-Start with only needed records: admin credentials, session token hashes, subscribers and encrypted UUIDs, endpoints, cumulative usage/last counters, audit events, migration version, and later Cloudflare account/deployment metadata. Avoid generic settings stores, event sourcing, ORM, or plugin schemas without need.
-
-## 8. Backup and restore
-
-Backup includes SQLite and an app/Xray version manifest. Runtime Xray config is regenerated from DB. Backups remain sensitive.
-
-Restore: stop writers, validate backup and manifest, restore atomically, verify schema and encryption key, regenerate/test Xray config, start Xray and reconcile users, then prove a known subscriber connects. No cloud backup service in v1.
+A failed stats call marks accounting degraded; it must not reset usage or reactivate users. A process/deploy interruption may lose an uncollected counter delta. Do not promise exact per-packet accounting or a mathematically exact hard quota.
 
 ## 9. Authentication and secrets
 
@@ -106,8 +117,10 @@ Restore: stop writers, validate backup and manifest, restore atomically, verify 
 - Random session tokens; store hashes only.
 - Cookies: HttpOnly, Secure behind HTTPS, SameSite=Strict.
 - CSRF protection and login rate limits.
-- UUIDs and Cloudflare tokens encrypted at rest using APP_ENCRYPTION_KEY.
+- UUIDs encrypted at rest using APP_ENCRYPTION_KEY.
 - Subscription tokens are independent and only hashes are stored.
+- Keep APP_ENCRYPTION_KEY, SETUP_TOKEN, database credentials, and provider tokens in Enzonic environment variables.
+- Never assume local shell access for emergency recovery; define recovery through an owner-approved supported deployment mechanism.
 - Never log credentials.
 
 ## 10. HTTP route groups
@@ -119,24 +132,24 @@ Restore: stop writers, validate backup and manifest, restore atomically, verify 
 | /api/admin/* | Admin session and CSRF | Admin actions |
 | /portal/:token | Subscriber bearer token | Read-only portal |
 | /sub/:token | Subscriber bearer token | Subscription output |
-| /ws | VLESS client | WebSocket proxy |
-| /xhttp | VLESS client | Streaming HTTP proxy |
-| /healthz | Public minimal response | Liveness only |
+| /ws | VLESS client | WebSocket path, subject to real ingress test |
+| /xhttp | VLESS client | HTTP streaming path, subject to ingress proof |
+| /healthz | Public minimal response | Application liveness only |
 
-Unknown paths return 404. Health must distinguish app liveness from Xray readiness. HTTP 200 alone does not prove proxy functionality.
+Unknown paths return 404. Health must distinguish app liveness from data-plane readiness. HTTP 200 alone does not prove proxy functionality.
 
 ## 11. Cloudflare Worker boundary
 
-Later Worker is one fixed reviewed edge forwarder to one configured origin. Forward only /ws and /xhttp. Deny /admin, /api, /setup, /portal, /sub, and unknown paths. No VLESS parsing, user database, UUID issuance, stats, quotas, or user-supplied code. Origin Xray remains authoritative. Store Cloudflare token encrypted and use documented Workers Scripts and Secrets APIs. No DNS/zone/firewall/unrelated Worker management.
+Later Worker is one fixed reviewed edge forwarder to one configured origin. Forward only explicitly approved paths. Deny /admin, /api, /setup, /portal, /sub, and unknown paths. No VLESS parsing, user database, UUID issuance, stats, quotas, or user-supplied code. Origin remains authoritative. Never use Worker to bypass Enzonic sleep, resource, network, or acceptable-use rules.
 
 ## 12. Process lifecycle and deployment
 
-Startup opens DB, applies migrations, validates encryption key, starts/checks Xray, then marks readiness. SIGTERM/SIGINT stops new work, closes HTTP and proxy streams where possible, stops Xray cleanly, and closes SQLite. Xray restart backoff is bounded. Failed restart preserves DB and last known-good config.
+The Node application is the primary Server Mode process. It must start on the platform-assigned port and handle the host's documented process lifecycle. Do not add systemd or a second public listener.
 
-Baseline: Linux, Node.js 26.x primary LTS and Node.js 24.x minimum compatibility, executable pinned Xray, durable DATA_DIR, public HTTPS ingress with WebSocket upgrades and streaming HTTP, required outbound network, sufficient resources. The initial sizing assumption is 50 subscribers and 10 concurrent sessions; it is not a hard cap or capacity guarantee.
+If Xray child-process support is proven and approved, Node may supervise exactly the required pinned process with bounded restart behavior and graceful shutdown. Otherwise, implementation must stop for a product-owner decision.
 
-Enzonic Node.js Hosting and Enzonic Deploy are separate products. Do not assume persistence/process/idle semantics are interchangeable. Enzonic Deploy free server mode documents idle sleep. Do not bypass it using synthetic traffic. A host is supported only after current terms, executable permissions, durability, and streaming behavior are verified.
+The app must be restart/redeploy safe because Enzonic deployments are immutable and can be rolled back. Durable application state belongs in the remote managed database, not the deployment bundle or assumed local disk.
 
 ## 13. Failure behavior
 
-DB errors fail closed for authentication and user changes. Config-test failure preserves prior config. Xray API errors trigger reconciliation and are not success. Missing endpoint data returns explicit error, never a fake node. Invalid subscription token returns generic not-found. Stats errors mark accounting degraded and never reset totals. Worker errors do not affect the origin.
+Database errors fail closed for authentication and user changes. Config-test failure preserves prior known-good config. Xray API/process errors are not success. Missing endpoint data returns explicit error, never a fake node. Stats errors mark accounting degraded and never reset totals. Worker errors do not affect the origin.

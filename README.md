@@ -2,70 +2,74 @@
 
 **Status: planning and specification review. No implementation phase has started.**
 
-EdgeHarbor is a self-hosted, single-node VLESS gateway and subscription manager. Node.js owns the control plane and web interface. Official Xray-core owns proxy traffic. The first supported transports are VLESS over XHTTP and VLESS over WebSocket, with TLS supplied by trusted deployment ingress.
+EdgeHarbor is the independent MHDLabs evolution of the original CFnew Node.js project. Its primary goal is to turn that fork into a more capable, reliable, and professionally maintained VLESS gateway and subscription application, with **Enzonic Deploy Free (Hobby) as the first and required deployment target**.
 
-The inherited CFnew prototype remains at its original source paths and is not the approved future data plane. No replacement application or implementation phase has started. Real deployment and client traffic validation are reserved for the final user-led acceptance stage.
+This is not a generic VPS installer or a 3x-ui-style panel intended to assume a complete Linux server. The application must fit the managed web-app runtime, networking, storage, and resource limits of Enzonic Deploy. Existing CFnew behavior and source are the starting point for the product; changes must be deliberate improvements, not an unrelated replacement product.
 
 فارسی: [README-fa.md](README-fa.md)
 
-## Runtime and initial sizing
+## Primary platform: Enzonic Deploy
 
-- Linux is the reference deployment environment.
-- Node.js 26.x is the primary runtime; Node.js 24.x is the minimum compatibility line.
-- SQLite uses better-sqlite3 13.2.0.
-- Initial planning envelope: 50 subscribers and 10 concurrent sessions. This is not a hard limit or a capacity claim.
-- The admin and subscriber interfaces are Persian (fa-IR) and RTL.
+Target console: <https://deploy.enzonic.com/new>
+
+The initial deployment target is **Enzonic Deploy Free, using Server Mode**, not Enzonic's separate Node.js Hosting product, a game server, or an Enzonic VPS.
+
+The current public Deploy documentation describes the following relevant Free-plan characteristics:
+
+- One Server Mode instance with a 512 MB memory allowance.
+- Server Mode for applications that listen on a port, including WebSocket servers.
+- HTTPS and free Enzonic subdomains, environment variables, build/runtime logs, previews, and rollback.
+- 150 GB monthly bandwidth and 3,000 build minutes per month.
+- One concurrent build and 30 retained deployments per project.
+- The Free Server Mode idle-sleep behavior is documented, but its 15-minute sleep/wake issue is explicitly deferred by the project owner. Do not add synthetic traffic, keep-alive tricks, or policy workarounds.
+
+These limits are a deployment design envelope, not a performance guarantee. Recheck Enzonic's live plan before release.
+
+## Enzonic compatibility rules
+
+- The application must run as one web application in Enzonic Deploy Server Mode and use the listener port assigned by the platform. Never assume root access, systemd, Docker, a VPS, or permission to bind public port 443 directly.
+- Public HTTPS/TLS is provided through the platform's ingress. The application must be designed for that ingress; WebSocket upgrade support is documented.
+- Enzonic Deploy does not document a persistent local-volume contract. Do not treat the deployment filesystem as durable application storage.
+- Enzonic Databases is a separate managed product. Its free plan documents TLS endpoints and engines including libSQL over HTTPS and PostgreSQL. A remote persistent database must be evaluated before selecting the application's storage driver.
+- Enzonic's public Deploy documentation does not confirm arbitrary executable-binary execution, Node child-process permissions, raw outbound TCP/UDP behavior, or transparent HTTP streaming/ALPN for XHTTP. These are explicit compatibility gates, not assumptions.
+- Official Xray-core remains the selected data-plane direction in the existing plan only if Enzonic can run the pinned executable and its child process safely within the Server Mode environment. If this cannot be verified, stop and request a product-owner decision. Do not silently replace Xray with a custom VLESS implementation in Node.js.
+- The platform's exact Node.js runtime version must be confirmed from its current build/runtime output. The existing Node 24+/26 assumptions are not proof that those versions are available in Deploy.
 
 ## Product boundaries
 
-- One deployment, one host, one administrator, multiple subscribers.
-- VLESS only. XHTTP and WebSocket only. UDP DNS on port 53 only; other UDP is out of scope.
-- Xray-core is the only proxy data plane. Node.js does not implement VLESS, XHTTP, or TCP tunnelling.
-- SQLite on persistent storage.
-- Mihomo can receive XHTTP and WebSocket profiles. sing-box receives WebSocket profiles only; its documented V2Ray transports do not currently list XHTTP.
-- Cloudflare Worker is a later optional HTTP/WebSocket forwarder. It is not an Xray server and does not replace the origin.
+- Preserve the identity and useful behavior of the original CFnew fork while improving reliability, security, maintainability, and deployment compatibility.
+- One Enzonic Deploy project, one Server Mode instance, one application listener, one administrator, and multiple subscribers in v1.
+- VLESS only. WebSocket is the primary transport to validate first. XHTTP remains a desired transport but requires proof that streaming survives Enzonic ingress. UDP DNS on port 53 remains subject to outbound UDP verification.
+- Node.js owns the application, management UI, subscription generation, and HTTP ingress. Official Xray-core is the planned proxy data plane, subject to the Enzonic executable/process compatibility gate.
+- Subscriber/admin features remain part of the application, but the product is not a general-purpose VPS management panel.
+- Do not require durable local SQLite files. Evaluate Enzonic-managed libSQL or PostgreSQL for persistent records.
+- Mihomo can be evaluated for WebSocket and XHTTP profiles; sing-box output remains WebSocket-only unless its upstream transport support changes. Exact client support requires real import and traffic tests.
+- Cloudflare Worker remains optional future scope and must not be used to bypass Enzonic restrictions or sleep behavior.
 
 ## Read the specification before changing code
 
 | Document | Authority |
 |---|---|
-| [Agent rules](AGENTS.md) | Mandatory Ponytail workflow and repository constraints |
-| [Decision register](docs/DECISIONS.md) | Locked product choices and implementation risks |
-| [Product specification](docs/PROJECT-SPEC.md) | Product scope, options, settings, and non-goals |
-| [Architecture](docs/ARCHITECTURE.md) | Runtime design, data flow, storage, Xray, and deployment |
-| [Interface specification](docs/INTERFACE-SPEC.md) | Pages, forms, buttons, and their exact behavior |
-| [Data model](docs/DATA-MODEL.md) | Logical records, relationships, and transaction boundaries |
+| [Agent rules](AGENTS.md) | Mandatory workflow and Enzonic-first repository constraints |
+| [Decision register](docs/DECISIONS.md) | Locked product choices, host gates, and unresolved evidence |
+| [Product specification](docs/PROJECT-SPEC.md) | Product scope and deployment contract |
+| [Architecture](docs/ARCHITECTURE.md) | Runtime, ingress, data plane, storage, and host boundaries |
+| [Interface specification](docs/INTERFACE-SPEC.md) | Pages, forms, and exact interaction behavior |
+| [Data model](docs/DATA-MODEL.md) | Logical records and transaction boundaries |
 | [Security policy](docs/SECURITY.md) | Threat model and security requirements |
-| [Roadmap](docs/ROADMAP.md) | Implementation phases and completion conditions |
+| [Roadmap](docs/ROADMAP.md) | Ordered work and exit criteria |
 | [Acceptance criteria](docs/ACCEPTANCE.md) | Tests required before a feature or release |
-| [References](docs/REFERENCES.md) | Upstream technical documentation and license notes |
+| [References](docs/REFERENCES.md) | Enzonic and upstream technical sources |
 | [Source attribution](NOTICE.md) | Inherited code and third-party notices |
 
-## Delivery plan
+## Current status and known gaps
 
-1. **Phase 1 — foundation:** process lifecycle, SQLite schema and migrations, first-run setup, administrator authentication, security tests.
-2. **Phase 2 — Xray integration:** pinned official Xray binary, generated configuration, loopback API, process supervision, transport ingress implementation.
-3. **Phase 3 — subscriber lifecycle:** users, credentials, expiry, traffic accounting, quota, disable and revoke.
-4. **Phase 4 — subscriptions and portal:** client profiles, token-protected subscriptions, subscriber portal.
-5. **Phase 5 — administration UI:** dashboard, user management, endpoints, core status, logs, backup/restore.
-6. **Phase 6 — Cloudflare Worker connector:** deploy and manage a fixed, reviewed edge forwarder.
-7. **Phase 7 — user-led end-to-end validation and release hardening:** real deployment, client traffic, persistence, recovery, security and compatibility acceptance.
+No implementation phase has started. The existing root `server.js` is inherited CFnew code and is not proof that the planned Xray-based architecture runs on Enzonic Deploy. The current repository metadata and parts of the old planning baseline still contain VPS/Linux, local SQLite, and Node 24+ assumptions; those must be reconciled only after Enzonic compatibility has been established.
 
-A phase is not complete because an endpoint returns HTTP 200 or a configuration file can be generated. Its acceptance criteria must pass. Real-world deployment and client traffic tests are performed by the project owner at the end, using [docs/ACCEPTANCE.md](docs/ACCEPTANCE.md).
+The main unresolved host gates are executable Xray/child-process support, persistent database selection, outbound TCP/UDP, XHTTP streaming/ALPN, and the precise Node runtime version. Do not present any of them as verified.
 
-## Product identity
+## Product identity and source
 
-The product and repository are named **EdgeHarbor**. Repository: [MHDLabs/EdgeHarbor](https://github.com/MHDLabs/EdgeHarbor).
+Product and repository: **EdgeHarbor** — [MHDLabs/EdgeHarbor](https://github.com/MHDLabs/EdgeHarbor).
 
-Tagline: **A self-hosted gateway, under your control.**
-
-## License and source
-
-EdgeHarbor's original project contributions are licensed under **GNU GPL v3.0 only**. The initial fork also contains inherited CFnew code and data that retain their original source-license terms. The GPL notice does not relicense third-party or inherited material. Read [NOTICE.md](NOTICE.md) and [LICENSES/CFNEW-SOURCE-LICENSE.txt](LICENSES/CFNEW-SOURCE-LICENSE.txt) before redistribution or creating derivative works.
-
-## Current limitations
-
-- The current server.js implements an inherited custom VLESS-over-WebSocket path and is not the approved future data plane.
-- There is no database, admin login, subscriber lifecycle, quota accounting, admin UI, subscriber portal, Xray process manager, or automated test suite.
-- Preferred-address logic is legacy behavior, not automatically part of the future product contract.
-- XHTTP streaming, host compatibility, persistence and actual client interoperability remain unverified until final user-led acceptance.
+EdgeHarbor is derived from the MHDLabs fork of [byJoey/cfnew-node](https://github.com/byJoey/cfnew-node). The inherited CFnew source and data retain their original license obligations. EdgeHarbor-authored contributions are licensed under GPL-3.0-only; the root license does not relicense inherited material. Read [NOTICE.md](NOTICE.md) and [LICENSES/CFNEW-SOURCE-LICENSE.txt](LICENSES/CFNEW-SOURCE-LICENSE.txt) before redistribution.
