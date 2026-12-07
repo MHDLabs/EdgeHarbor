@@ -80,3 +80,22 @@ test('SETUP_TOKEN and RECOVERY_TOKEN below minimum length are rejected', () => {
   assert.throws(() => loadConfig(base({ RECOVERY_TOKEN: 'short' })), /RECOVERY_TOKEN/);
   assert.equal(loadConfig(base({ SETUP_TOKEN: 'a'.repeat(16) })).setupToken, 'a'.repeat(16));
 });
+
+test('Xray settings: defaults enabled with both transports; invalid values fail fast by name', () => {
+  const d = loadConfig(base({}));
+  assert.equal(d.xrayEnabled, true);
+  assert.deepEqual(d.xrayTransports, ['ws', 'xhttp']);
+  assert.equal(d.xrayBinPath, undefined);
+  assert.match(d.xrayBinDir, /edgeharbor-xray$/);
+  assert.equal(loadConfig(base({ XRAY_ENABLED: 'false' })).xrayEnabled, false);
+  assert.equal(loadConfig(base({ XRAY_ENABLED: 'true' })).xrayEnabled, true);
+  assert.throws(() => loadConfig(base({ XRAY_ENABLED: 'yes' })), /XRAY_ENABLED/);
+  assert.deepEqual(loadConfig(base({ XRAY_TRANSPORTS: 'ws' })).xrayTransports, ['ws']);
+  assert.deepEqual(loadConfig(base({ XRAY_TRANSPORTS: 'xhttp,ws' })).xrayTransports, ['xhttp', 'ws']);
+  assert.deepEqual(loadConfig(base({ XRAY_TRANSPORTS: 'ws,ws' })).xrayTransports, ['ws']);
+  assert.throws(() => loadConfig(base({ XRAY_TRANSPORTS: 'grpc' })), /XRAY_TRANSPORTS/);
+  assert.deepEqual(loadConfig(base({ XRAY_TRANSPORTS: '' })).xrayTransports, ['ws', 'xhttp']);
+  assert.equal(loadConfig(base({ XRAY_BIN_PATH: '/opt/xray/xray' })).xrayBinPath, '/opt/xray/xray');
+  assert.throws(() => loadConfig(base({ XRAY_BIN_PATH: 'relative/xray' })), /XRAY_BIN_PATH/);
+  assert.throws(() => loadConfig(base({ XRAY_BIN_DIR: 'relative/dir' })), /XRAY_BIN_DIR/);
+});

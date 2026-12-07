@@ -351,11 +351,18 @@ test('WebSocket upgrade requests are refused with 404, never upgraded', async ()
   } finally { await app.close(); }
 });
 
-test('xray status module never reports running or healthy', () => {
+test('xray status module never reports running or healthy without a live manager', () => {
   const s = getXrayStatus();
   assert.equal(s.available, false);
   assert.notEqual(s.state, 'running');
   assert.match(s.reason, /Phase 2/);
+  const withManager = getXrayStatus(() => ({
+    available: true, state: 'running', reason: 'running', pid: 42,
+    version: '26.11.9', transports: ['ws', 'xhttp'], restarts: 0, lastAppliedAt: 7,
+  }));
+  assert.equal(withManager.available, true);
+  assert.equal(withManager.state, 'running');
+  assert.equal(withManager.pid, 42);
 });
 
 test('logger redacts credential-like fields', () => {

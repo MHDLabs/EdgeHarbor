@@ -24,14 +24,15 @@ function testEnv(overrides = {}) {
   return env;
 }
 
-async function startTestApp(envOverrides = {}) {
+async function startTestApp(envOverrides = {}, appOptions = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'edgeharbor-test-'));
   const dbFile = path.join(dir, 'test.db');
   const env = testEnv({ DATABASE_URL: `file:${dbFile}`, ...envOverrides });
   const config = loadConfig(env);
   const db = createDatabase({ databaseUrl: config.databaseUrl, authToken: config.databaseAuthToken });
   await applyMigrations(db);
-  const { server, close } = createApp({ config, db, migrationsApplied: true });
+  const app = createApp({ config, db, migrationsApplied: true, ...appOptions });
+  const { server, close } = app;
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const port = server.address().port;
   const baseUrl = `http://127.0.0.1:${port}`;
@@ -46,7 +47,7 @@ async function startTestApp(envOverrides = {}) {
     return { status: res.status, headers: res.headers, text, setCookie, cookieJar };
   }
   return {
-    dir, dbFile, config, db, server, baseUrl, request,
+    dir, dbFile, config, db, server, baseUrl, request, getXrayStatus: app.getXrayStatus,
     get cookieJar() { return cookieJar; },
     setCookieJar(v) { cookieJar = v; },
     async close(keepDir = false) {
@@ -56,4 +57,12 @@ async function startTestApp(envOverrides = {}) {
   };
 }
 
-module.exports = { testEnv, startTestApp };
+function freePort() {
+  const net = require('node:net');
+  return new Promise((resolve) => {
+    const s = net.createServer();
+    s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => resolve(p)); });
+  });
+}
+
+module.exports = { testEnv, startTestApp, freePort };
