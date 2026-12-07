@@ -49,6 +49,8 @@ These files define the product. Do not add features merely because an upstream p
 - Official Xray-core is the only proxy data plane.
 - Node.js is the control plane and HTTP ingress. It must not implement VLESS, XHTTP, or raw TCP tunnelling.
 - v1 is single-node, single-instance, single-admin, SQLite-backed.
+- Node.js 26.x is the primary runtime target; Node.js 24.x is the minimum compatibility line. Use the pinned better-sqlite3 13.2.0 dependency.
+- The v1 interface is Persian (fa-IR) and RTL. The initial sizing assumption is 50 subscribers and 10 concurrent sessions, not an enforced cap.
 - Protocol: VLESS only. Transports: XHTTP and WebSocket only. UDP: DNS port 53 only.
 - Public client traffic requires TLS at trusted ingress.
 - Xray gRPC API and data listeners bind to loopback only.
