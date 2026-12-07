@@ -29,7 +29,21 @@ Fields:
 
 Expired/revoked sessions cannot authenticate. Session cleanup may delete old expired rows without deleting security audit history.
 
-## 3. subscribers
+## 3. auth_rate_limits
+
+Persistent, privacy-preserving rate-limit state for first-run setup and administrator login.
+
+Fields:
+- scope: fixed operation name such as setup or login.
+- key_hash: HMAC digest of the remote peer address using a purpose-derived application key; raw addresses are not stored.
+- window_started_at: UTC epoch milliseconds.
+- attempts: failed attempts in the current window.
+- blocked_until: nullable UTC epoch milliseconds.
+- updated_at: UTC epoch milliseconds.
+
+The table prevents a process restart from clearing the active login/setup lockout. The application must not trust forwarded client-IP headers unless a future explicit trusted-proxy design is approved.
+
+## 4. subscribers
 
 One row per subscriber.
 
@@ -51,7 +65,7 @@ Never store raw subscription token. UUID plaintext exists only in memory when re
 The effective state is derived, not stored as a competing mutable field:
 archived > operator-disabled > expired > quota-exceeded > active.
 
-## 4. subscriber_usage
+## 5. subscriber_usage
 
 One row per subscriber, linked by a foreign key.
 
@@ -66,7 +80,7 @@ Fields:
 
 All counters are non-negative integer byte values. Persist totals and last observed counters in the same transaction. Do not reset counters on a failed API call.
 
-## 5. endpoints
+## 6. endpoints
 
 One primary endpoint is derived from PUBLIC_BASE_URL. This table stores optional additional public endpoints to the same origin.
 
@@ -82,7 +96,7 @@ Fields:
 
 No probe result, latency, auto-discovery metadata, or remote catalog source is required.
 
-## 6. audit_events
+## 7. audit_events
 
 Security-relevant, append-only application events.
 
@@ -97,7 +111,7 @@ Fields:
 
 Do not store secrets, request bodies, passwords, bearer URLs, UUIDs, Cloudflare tokens, or browsing destinations. Do not create a generic event-sourcing framework.
 
-## 7. schema_migrations
+## 8. schema_migrations
 
 Track numbered migrations with:
 - version: unique integer.
@@ -105,7 +119,7 @@ Track numbered migrations with:
 
 Each migration runs transactionally. A failed migration must not leave a partially upgraded schema.
 
-## 8. Phase 6 Cloudflare records
+## 9. Phase 6 Cloudflare records
 
 Add only when the Worker connector phase begins.
 
@@ -123,7 +137,7 @@ Managed Worker:
 
 Do not store arbitrary Worker source or unrelated account resources. The fixed Worker source lives in the repository.
 
-## 9. Relationships and deletion rules
+## 10. Relationships and deletion rules
 
 - subscriber_usage is deleted only when its subscriber is truly removed, but v1 uses archive rather than hard delete.
 - audit_events are not cascade-deleted with subscriber archival.
@@ -131,7 +145,7 @@ Do not store arbitrary Worker source or unrelated account resources. The fixed W
 - admin session revocation does not delete audit events.
 - Cloudflare disconnect removes or invalidates provider credentials and managed-worker metadata according to the explicit disconnect confirmation.
 
-## 10. Transaction boundaries
+## 11. Transaction boundaries
 
 - Create subscriber + initial usage row: one transaction.
 - Change quota/expiry/enabled flag + audit event: one transaction; then synchronize Xray and report any degraded sync.
