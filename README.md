@@ -8,7 +8,6 @@ Phase 1 (7 Dec 2026) replaced the inherited custom Node proxy with a Node.js con
 
 This is not a generic VPS installer or a 3x-ui-style panel intended to assume a complete Linux server. The application must fit the managed web-app runtime, networking, storage, and resource limits of Enzonic Deploy. Existing CFnew behavior and source are the starting point for the product; changes must be deliberate improvements, not an unrelated replacement product.
 
-فارسی: [README-fa.md](README-fa.md)
 
 ## Primary platform: Enzonic Deploy
 
